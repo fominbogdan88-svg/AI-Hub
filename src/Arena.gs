@@ -186,6 +186,18 @@ const AIHubArena = {
       };
     }
 
+    // Финансовая защита: проверка неизвестных цен и резервирование бюджета ДО сетевого вызова
+    let reservationId = null;
+    if (typeof HubFinanceLedger !== "undefined") {
+      const fin = HubFinanceLedger.reserveBudget("arena", model, inputEstimate, budget.allowedOutput);
+      if (!fin.ok) {
+        return { ok: false, code: fin.code, error: fin.error };
+      }
+      reservationId = fin.reservationId;
+    }
+
+    const stableRequestId = opts.requestId || ("arena_req_" + Utilities.getUuid());
+
     let body;
     if (urlInfo.endpointMode === "responses") {
       const systemMsg = messages.find(m => m.role === "system");
@@ -225,6 +237,7 @@ const AIHubArena = {
         validateHttpsCertificates: true
       });
     } catch (e) {
+      if (reservationId) HubFinanceLedger.releaseReservation(reservationId);
       return {
         ok: false,
         code: "ARENA_NETWORK_ERROR",
@@ -233,13 +246,24 @@ const AIHubArena = {
     }
 
     const status = response.getResponseCode();
+    const headers = response.getHeaders ? response.getHeaders() : {};
+    const traceId = headers["X-Arena-Trace-ID"] || headers["x-arena-trace-id"] || "";
+
     if (status !== 200) {
-      const headers = response.getHeaders ? response.getHeaders() : {};
+      if (reservationId) HubFinanceLedger.releaseReservation(reservationId);
       const retryAfter = headers["Retry-After"] || headers["retry-after"] || "";
+      let errCode = "";
+      try {
+        const parsedErr = JSON.parse(response.getContentText());
+        errCode = parsedErr && parsedErr.error && parsedErr.error.code ? String(parsedErr.error.code) : "";
+      } catch (ignored) {
+        errCode = "";
+      }
       return {
         ok: false,
         code: "ARENA_HTTP_" + status,
-        error: this.formatHttpError(status, retryAfter)
+        traceId: traceId,
+        error: this.formatHttpError(status, retryAfter, errCode, traceId)
       };
     }
 
@@ -247,6 +271,7 @@ const AIHubArena = {
     try {
       result = JSON.parse(response.getContentText());
     } catch (e) {
+      if (reservationId) HubFinanceLedger.releaseReservation(reservationId);
       return { ok: false, code: "ARENA_BAD_JSON", error: "Arena API вернула некорректный JSON." };
     }
 
@@ -267,36 +292,73 @@ const AIHubArena = {
     }
 
     if (typeof answer !== "string" || !answer.trim()) {
+      if (reservationId) HubFinanceLedger.releaseReservation(reservationId);
       return { ok: false, code: "ARENA_EMPTY_ANSWER", error: "Модель Arena API не вернула текстовый ответ." };
     }
 
-    const normalizedUsage = result.usage ? {
-      prompt_tokens: Number(result.usage.prompt_tokens || result.usage.input_tokens || 0),
-      completion_tokens: Number(result.usage.completion_tokens || result.usage.output_tokens || 0),
-      total_tokens: Number(result.usage.total_tokens || 0)
+    const rawUsage = result.usage || null;
+    const normalizedUsage = rawUsage ? {
+      prompt_tokens: Number(rawUsage.prompt_tokens || rawUsage.input_tokens || 0),
+      completion_tokens: Number(rawUsage.completion_tokens || rawUsage.output_tokens || 0),
+      total_tokens: Number(rawUsage.total_tokens || 0),
+      prompt_tokens_details: rawUsage.prompt_tokens_details || rawUsage.input_tokens_details || undefined
     } : null;
     if (normalizedUsage && !normalizedUsage.total_tokens) {
       normalizedUsage.total_tokens = normalizedUsage.prompt_tokens + normalizedUsage.completion_tokens;
     }
 
+    const resolvedModel = result.model || model;
     const consumed = AIHubStats.recordUsage("arena", normalizedUsage, inputEstimate + budget.allowedOutput);
+
+    let ledgerAlerts = [];
+    try {
+      if (typeof HubFinanceLedger !== "undefined") {
+        const tx = HubFinanceLedger.recordRequest({
+          id: result.id || traceId || stableRequestId,
+          provider: "arena",
+          model: resolvedModel,
+          usage: normalizedUsage,
+          source: "api_usage"
+        });
+        if (tx && Array.isArray(tx.alerts)) {
+          ledgerAlerts = tx.alerts;
+        }
+      }
+    } catch (ledgerErr) {
+      AIHubSecurity.safeLog("warn", "ARENA_LEDGER_WRITE_FAILED: " + AIHubSecurity.sanitizeError(ledgerErr));
+    } finally {
+      if (reservationId) HubFinanceLedger.releaseReservation(reservationId);
+    }
+
+    if (ledgerAlerts.length && AIHubConfig.hasSecret("OWNER_ID")) {
+      try {
+        AIHubTelegram.send(ledgerAlerts.join("\n"));
+      } catch (ignored) {
+        // Не ломаем основной ответ из-за уведомления
+      }
+    }
+
     return {
       ok: true,
       provider: "arena",
-      model: result.model || model,
+      model: resolvedModel,
       content: answer,
-      tokensUsed: consumed
+      tokensUsed: consumed,
+      traceId: traceId
     };
   },
 
-  formatHttpError(status, retryAfter) {
-    if (status === 401) return "⚠️ Arena API HTTP 401: проверьте API-ключ. Автоперехода на GigaChat нет.";
-    if (status === 403) return "⚠️ Arena API HTTP 403: модель или доступ ограничены для вашего ключа.";
+  formatHttpError(status, retryAfter, errCode, traceId) {
+    const traceNote = traceId ? (" Trace ID: " + String(traceId).slice(0, 48)) : "";
+    if (status === 401) return "⚠️ Arena API HTTP 401: проверьте API-ключ. Автоперехода на GigaChat нет." + traceNote;
+    if (status === 402) return "⚠️ Arena API HTTP 402: недостаточно средств (" + (errCode || "insufficient_credits") + "). Повторы отключены." + traceNote;
+    if (status === 403) return "⚠️ Arena API HTTP 403: модель или доступ ограничены для вашего ключа." + traceNote;
+    if (status === 422) return "⚠️ Arena API HTTP 422: недопустимый запрос (" + (errCode || "model_not_allowed") + ")." + traceNote;
     if (status === 429) {
       const suffix = retryAfter ? (" Retry-After: " + retryAfter + " сек.") : "";
-      return "⚠️ Arena API HTTP 429: превышен лимит запросов." + suffix + " Автоперехода на GigaChat нет.";
+      return "⚠️ Arena API HTTP 429: превышен лимит запросов." + suffix + " Автоперехода на GigaChat нет." + traceNote;
     }
-    if (status >= 500) return "⚠️ Arena API HTTP " + status + ": сбой на стороне сервиса. Автоперехода нет.";
+    if (status >= 500) return "⚠️ Arena API HTTP " + status + ": сбой на стороне сервиса. Автоперехода нет." + traceNote;
     return "⚠️ Arena API HTTP " + status + ". Автоперехода нет.";
   }
 };

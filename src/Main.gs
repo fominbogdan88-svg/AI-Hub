@@ -89,6 +89,41 @@ const AIHubMain = {
     const parts = String(data || "").split(":");
     const kind = parts[0];
 
+    if (kind === "fin") {
+      const action = HubFinanceKeyboard.resolveCallback(data);
+      if (!action) return;
+      AIHubStats.incLocal();
+      const cmdMap = {
+        balance: "balance",
+        refresh: "balance",
+        expenses: "expenses",
+        arenaBalance: "arenaBalance",
+        gigaBalance: "gigaBalance",
+        forecast: "forecast",
+        lastCost: "lastCost",
+        diagnostics: "diagnostics",
+        gigaCheck: "gigaCheck",
+        arenaCheck: "arenaCheck",
+        speed: "speed"
+      };
+      const cmd = cmdMap[action] || "balance";
+      const started = Date.now();
+      const text = HubFinanceLocalEngine.execute(cmd, { fromTelegram: true });
+      const markup = (cmd === "gigaCheck" || cmd === "arenaCheck" || cmd === "diagnostics")
+        ? HubFinanceKeyboard.diagnostics()
+        : HubFinanceKeyboard.main();
+      const sendStart = Date.now();
+      AIHubTelegram.send(text, markup);
+      AIHubPerf.record({
+        command: "fin:" + action,
+        provider: "local",
+        processingStartedAt: started,
+        sendMs: Date.now() - sendStart,
+        totalMs: Date.now() - started
+      });
+      return;
+    }
+
     if (kind === "plan_ok" || kind === "plan_no") {
       const res = AIHubCalendarPlanner.executeConfirmation(kind === "plan_ok" ? "ok" : "no", parts[1]);
       if (res.undoId) {
@@ -382,6 +417,9 @@ const AIHubMain = {
         "◈ AI Hub v" + AIHUB_APP.VERSION + "\n\n" +
         "Персональный ассистент.\n" +
         "Провайдер: " + AIHubConfig.providerLabel() + "\n\n" +
+        "/balance · /expenses · /forecast · /lastcost — финансы (0 токенов)\n" +
+        "/arena_balance · /giga_balance · /limits · /pricing\n" +
+        "/check_giga · /check_arena · /diagnostics · /speed\n" +
         "/today · /tomorrow · /week — расписание\n" +
         "/next · /free · /load — анализ дня и недели\n" +
         "/move завтра 3 19:00 — безопасный перенос\n" +
@@ -394,8 +432,45 @@ const AIHubMain = {
       return;
     }
 
+    if (text === "💰 Баланс") {
+      const started = Date.now();
+      const finBtn = HubFinanceLocalEngine.handle("/balance", { fromTelegram: true });
+      AIHubStats.incLocal();
+      const sendStart = Date.now();
+      AIHubTelegram.send(finBtn.text, finBtn.markup);
+      AIHubPerf.record({
+        telegramMessageTime: message.date ? message.date * 1000 : 0,
+        processingStartedAt: started,
+        command: "/balance",
+        provider: "local",
+        sendMs: Date.now() - sendStart,
+        totalMs: Date.now() - started,
+        error: Boolean(finBtn.error)
+      });
+      return;
+    }
+
     if (text === "🟢 GigaChat" || text === "/giga") { this.switchProvider("giga"); return; }
     if (text === "🔵 Arena API" || text === "/arena") { this.switchProvider("arena"); return; }
+
+    // Локальный движок финансов, диагностики и скорости (выполняется ДО роутера и LLM!)
+    const startedAt = Date.now();
+    const financialResult = HubFinanceLocalEngine.handle(text, { fromTelegram: true });
+    if (financialResult && financialResult.handled) {
+      AIHubStats.incLocal();
+      const sendStart = Date.now();
+      AIHubTelegram.send(financialResult.text, financialResult.markup || HubFinanceKeyboard.main());
+      AIHubPerf.record({
+        telegramMessageTime: message.date ? message.date * 1000 : 0,
+        processingStartedAt: startedAt,
+        command: financialResult.command,
+        provider: "local",
+        sendMs: Date.now() - sendStart,
+        totalMs: Date.now() - startedAt,
+        error: Boolean(financialResult.error)
+      });
+      return;
+    }
 
     if (Object.prototype.hasOwnProperty.call(modeButtons, text)) {
       const m = modeButtons[text];

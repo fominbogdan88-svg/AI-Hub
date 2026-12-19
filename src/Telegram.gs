@@ -216,7 +216,7 @@ const AIHubTelegram = {
     }
 
     const startedAt = Date.now();
-    let processed = 0;
+    const pendingUpdates = [];
 
     try {
       const offset = AIHubConfig.getNum("TG_OFFSET", 0);
@@ -229,53 +229,56 @@ const AIHubTelegram = {
 
       AIHubConfig.set("LAST_POLL_AT", new Date().toISOString());
 
-      if (!Array.isArray(updates) || !updates.length) {
-        return { ok: true, processed: 0 };
-      }
-
-      for (let i = 0; i < updates.length; i++) {
-        if (Date.now() - startedAt > AIHUB_APP.TIMING.POLL_BUDGET_MS) {
-          AIHubSecurity.safeLog("warn", "TG_POLL_BUDGET_REACHED");
-          break;
-        }
-
-        const update = updates[i];
-        const updateId = update && update.update_id;
-
-        if (typeof updateId === "number") {
-          AIHubConfig.set("TG_OFFSET", Math.max(AIHubConfig.getNum("TG_OFFSET", 0), updateId + 1));
-          if (this.isDuplicateUpdate(updateId)) {
-            continue;
-          }
-          this.markUpdateSeen(updateId);
-        }
-
-        try {
-          if (handlers && typeof handlers.onUpdate === "function") {
-            handlers.onUpdate(update);
-          }
-          processed++;
-        } catch (err) {
-          const safeErr = AIHubSecurity.sanitizeError(err);
-          AIHubSecurity.safeLog("error", "TG_UPDATE_ERROR: " + safeErr);
-          AIHubStorage.logAction("telegram", "Ошибка обработки update: " + safeErr, "error");
-          if (AIHubConfig.hasSecret("OWNER_ID")) {
-            try {
-              this.send(
-                "⚠️ Не удалось выполнить запрос.\n" +
-                "Диагностика: " + safeErr + "\n" +
-                "Проверь /settings."
-              );
-            } catch (sendErr) {
-              AIHubSecurity.safeLog("error", "TG_ERROR_NOTIFY_FAILED");
+      if (Array.isArray(updates) && updates.length) {
+        for (let i = 0; i < updates.length; i++) {
+          const update = updates[i];
+          const updateId = update && update.update_id;
+          if (typeof updateId === "number") {
+            AIHubConfig.set("TG_OFFSET", Math.max(AIHubConfig.getNum("TG_OFFSET", 0), updateId + 1));
+            if (this.isDuplicateUpdate(updateId)) {
+              continue;
             }
+            this.markUpdateSeen(updateId);
           }
+          pendingUpdates.push(update);
         }
       }
-
-      return { ok: true, processed: processed };
     } finally {
+      // Освобождаем глобальный lock ДО длительных сетевых запросов к LLM!
       lock.releaseLock();
     }
+
+    let processed = 0;
+    for (let i = 0; i < pendingUpdates.length; i++) {
+      if (Date.now() - startedAt > AIHUB_APP.TIMING.POLL_BUDGET_MS) {
+        AIHubSecurity.safeLog("warn", "TG_POLL_BUDGET_REACHED");
+        break;
+      }
+
+      const update = pendingUpdates[i];
+      try {
+        if (handlers && typeof handlers.onUpdate === "function") {
+          handlers.onUpdate(update);
+        }
+        processed++;
+      } catch (err) {
+        const safeErr = AIHubSecurity.sanitizeError(err);
+        AIHubSecurity.safeLog("error", "TG_UPDATE_ERROR: " + safeErr);
+        AIHubStorage.logAction("telegram", "Ошибка обработки update: " + safeErr, "error");
+        if (AIHubConfig.hasSecret("OWNER_ID")) {
+          try {
+            this.send(
+              "⚠️ Не удалось выполнить запрос.\n" +
+              "Диагностика: " + safeErr + "\n" +
+              "Проверь /settings."
+            );
+          } catch (sendErr) {
+            AIHubSecurity.safeLog("error", "TG_ERROR_NOTIFY_FAILED");
+          }
+        }
+      }
+    }
+
+    return { ok: true, processed: processed };
   }
 };

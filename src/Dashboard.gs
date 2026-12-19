@@ -13,7 +13,10 @@ function onOpen() {
       .addItem("Настроить приложение", "openSetup")
       .addItem("Открыть панель управления", "openDashboard")
       .addSeparator()
-      .addItem("Проверить подключения", "menuRunDiagnostics")
+      .addItem("💰 Финансы и баланс", "openFinanceDashboard")
+      .addItem("🔧 Проверить подключения", "openFinanceDiagnostics")
+      .addItem("🛠 Обновить финансовую базу", "initializeFinanceEngine")
+      .addSeparator()
       .addItem("Установить Telegram-бота", "install")
       .addItem("Перезапустить", "restartBot")
       .addItem("Остановить", "stopBot")
@@ -41,19 +44,26 @@ function openSetup() {
   }
 }
 
-function openDashboard() {
+function openDashboard(initialTab) {
   try {
-    const html = (typeof AIHUB_EMBEDDED_HTML !== "undefined" && AIHUB_EMBEDDED_HTML && AIHUB_EMBEDDED_HTML.dashboard)
-      ? HtmlService.createHtmlOutput(AIHUB_EMBEDDED_HTML.dashboard)
-      : HtmlService.createHtmlOutputFromFile("Dashboard");
-    html
-      .setWidth(880)
-      .setHeight(680)
+    let rawHtml = (typeof AIHUB_EMBEDDED_HTML !== "undefined" && AIHUB_EMBEDDED_HTML && AIHUB_EMBEDDED_HTML.dashboard)
+      ? AIHUB_EMBEDDED_HTML.dashboard
+      : HtmlService.createHtmlOutputFromFile("Dashboard").getContent();
+    if (initialTab === "finance") {
+      rawHtml = rawHtml.replace('data-initial-tab="overview"', 'data-initial-tab="finance"');
+    }
+    const html = HtmlService.createHtmlOutput(rawHtml)
+      .setWidth(920)
+      .setHeight(720)
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
-    SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Панель управления");
+    SpreadsheetApp.getUi().showModalDialog(html, initialTab === "finance" ? "◈ AI Hub — Финансы и баланс" : "◈ AI Hub — Панель управления");
   } catch (e) {
     console.log("Для панели управления добавьте Dashboard.html в проект Apps Script привязанной Google Таблицы или используйте dist/AI-Hub-Standalone.gs.");
   }
+}
+
+function openFinanceDashboard() {
+  return openDashboard("finance");
 }
 
 function menuRunDiagnostics() {
@@ -459,4 +469,169 @@ function dash_exportSafe() { return AIHubConfig.exportSafe(); }
 function dash_clearHistory() {
   AIHubMemory.clearAll();
   return { ok: true, state: AIHubDashboard.getState() };
+}
+
+// ── Финансовый модуль и скорость (v1.5.0, без возврата секретов) ──
+
+function dash_getFinanceState() {
+  var arenaSum = HubFinanceLedger.summary("arena");
+  var gigaSum = HubFinanceLedger.summary("gigachat");
+  return {
+    arena: {
+      configured: AIHubConfig.hasSecret("ARENA_KEY"),
+      enabled: AIHubArena.isEnabled(),
+      balance: arenaSum.balance,
+      balanceFormatted: HubFinanceConfig.formatMoneyNano(arenaSum.balanceNano, arenaSum.currency || HubFinanceConfig.get("ARENA_CURRENCY")),
+      currency: arenaSum.currency || HubFinanceConfig.get("ARENA_CURRENCY") || "USD",
+      syncedAt: arenaSum.syncedAt,
+      bonusExpiresAt: arenaSum.bonusExpiresAt || "",
+      knownSpentFormatted: arenaSum.pricedRequests > 0 ? HubFinanceConfig.formatMoneyNano(arenaSum.knownSpentNano, arenaSum.currency) : "Нет данных",
+      requests: arenaSum.requests,
+      unknownCosts: arenaSum.unknownCosts,
+      forecast: arenaSum.forecast,
+      dailySpendLimit: HubFinanceConfig.get("ARENA_DAILY_SPEND_LIMIT") || "",
+      monthlySpendLimit: HubFinanceConfig.get("ARENA_MONTHLY_SPEND_LIMIT") || "",
+      maxRequestCost: HubFinanceConfig.get("ARENA_MAX_REQUEST_COST") || "",
+      minBalance: HubFinanceConfig.get("ARENA_MIN_BALANCE") || "",
+      initialized: arenaSum.initialized
+    },
+    giga: {
+      configured: AIHubConfig.hasSecret("GIGA_AUTH"),
+      scope: HubFinanceConfig.get("GIGA_SCOPE"),
+      apiBase: HubFinanceConfig.get("GIGA_API_BASE"),
+      balanceVerified: HubFinanceConfig.bool("GIGA_BALANCE_ENDPOINT_VERIFIED"),
+      dailyUsed: AIHubStats.usedToday("giga"),
+      dailyLimit: AIHubStats.dailyLimit("giga"),
+      monthlyUsed: AIHubStats.usedMonth("giga"),
+      monthlyLimit: AIHubStats.monthlyLimit("giga"),
+      initialized: gigaSum.initialized
+    },
+    safety: {
+      blockUnknownPricing: HubFinanceConfig.bool("BLOCK_UNKNOWN_PRICING"),
+      noAutoSwitch: true,
+      notifyExpenses: HubFinanceConfig.bool("NOTIFY_EXPENSES"),
+      alert50: HubFinanceConfig.bool("ALERT_50"),
+      alert75: HubFinanceConfig.bool("ALERT_75"),
+      alert90: HubFinanceConfig.bool("ALERT_90")
+    },
+    prices: HubFinancePricing.listPrices(),
+    speed: AIHubPerf.summary()
+  };
+}
+
+function dash_saveFinanceSettings(payload) {
+  if (!payload || typeof payload !== "object" || payload.confirmed !== true) {
+    return { ok: false, error: "Требуется явное подтверждение изменения финансовых настроек." };
+  }
+
+  var numKeys = [
+    ["dailySpendLimit", "ARENA_DAILY_SPEND_LIMIT"],
+    ["monthlySpendLimit", "ARENA_MONTHLY_SPEND_LIMIT"],
+    ["maxRequestCost", "ARENA_MAX_REQUEST_COST"],
+    ["minBalance", "ARENA_MIN_BALANCE"]
+  ];
+  for (var i = 0; i < numKeys.length; i++) {
+    var field = numKeys[i][0];
+    var prop = numKeys[i][1];
+    if (payload[field] !== undefined) {
+      var raw = String(payload[field]).trim();
+      if (raw === "") {
+        HubFinanceConfig.set(prop, "");
+      } else {
+        var n = Number(raw.replace(",", "."));
+        if (!Number.isFinite(n) || n < 0) {
+          return { ok: false, error: "Некорректное числовое значение для поля " + field + "." };
+        }
+        HubFinanceConfig.set(prop, n);
+      }
+    }
+  }
+
+  if (payload.currency !== undefined) {
+    var cur = String(payload.currency || "USD").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    if (cur) HubFinanceConfig.set("ARENA_CURRENCY", cur);
+  }
+  if (payload.bonusExpiresAt !== undefined) {
+    HubFinanceConfig.set("ARENA_BONUS_EXPIRES", String(payload.bonusExpiresAt || "").trim().slice(0, 32));
+  }
+
+  var boolKeys = [
+    ["blockUnknownPricing", "BLOCK_UNKNOWN_PRICING"],
+    ["notifyExpenses", "NOTIFY_EXPENSES"],
+    ["alert50", "ALERT_50"],
+    ["alert75", "ALERT_75"],
+    ["alert90", "ALERT_90"]
+  ];
+  boolKeys.forEach(function (pair) {
+    if (typeof payload[pair[0]] === "boolean") {
+      HubFinanceConfig.set(pair[1], pair[0] === "noAutoSwitch" ? false : payload[pair[0]]);
+    }
+  });
+
+  HubFinanceLedger.invalidateSummary("arena");
+  HubFinanceLedger.invalidateSummary("gigachat");
+  AIHubStorage.logAction("finance_settings", "Финансовые настройки обновлены владельцем.", "ok");
+  return { ok: true, finance: dash_getFinanceState() };
+}
+
+function dash_syncBalance(provider, amount, currency, bonusExpiresAt, confirmed) {
+  if (confirmed !== true) {
+    return { ok: false, error: "Подтвердите ручную синхронизацию баланса." };
+  }
+  try {
+    var res = HubFinanceLedger.setBalance(provider, amount, currency, bonusExpiresAt);
+    AIHubStorage.logAction("finance_sync", "Баланс " + provider + " синхронизирован вручную (" + res.currency + ").", "ok");
+    return { ok: true, result: res, finance: dash_getFinanceState() };
+  } catch (e) {
+    return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+  }
+}
+
+function dash_saveModelPrice(provider, model, input, output, cachedInput, currency, source) {
+  try {
+    var rec = HubFinancePricing.savePrice(provider, model, {
+      input: input,
+      output: output,
+      cachedInput: (cachedInput === "" || cachedInput === undefined) ? null : cachedInput,
+      currency: currency || "USD",
+      source: source || "manual"
+    });
+    AIHubStorage.logAction("finance_price", "Сохранён тариф " + rec.provider + ":" + rec.model, "ok");
+    return { ok: true, record: rec, finance: dash_getFinanceState() };
+  } catch (e) {
+    return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+  }
+}
+
+function dash_deleteModelPrice(provider, model) {
+  HubFinancePricing.deletePrice(provider, model);
+  AIHubStorage.logAction("finance_price_del", "Удалён тариф " + provider + ":" + model, "ok");
+  return { ok: true, finance: dash_getFinanceState() };
+}
+
+function dash_checkGiga() {
+  return { ok: true, report: HubProviderDiagnostics.checkGiga({ enforceCooldown: false }) };
+}
+
+function dash_checkArena() {
+  return { ok: true, report: HubProviderDiagnostics.checkArena({ enforceCooldown: false }) };
+}
+
+function dash_fetchGigaBalance() {
+  try {
+    var bal = HubGigaConnection.getBalance();
+    return { ok: true, balance: bal };
+  } catch (e) {
+    var code = AIHubSecurity.sanitizeError(e);
+    return { ok: false, code: code, error: HubProviderDiagnostics.explain(code) };
+  }
+}
+
+function dash_initFinanceLedger() {
+  try {
+    var res = HubFinanceLedger.initialize();
+    return { ok: true, result: res, finance: dash_getFinanceState() };
+  } catch (e) {
+    return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+  }
 }

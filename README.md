@@ -1,10 +1,18 @@
-# ◈ AI Hub
+# ◈ AI Hub v1.5.0
 
-Персональный Telegram-ассистент на базе **Google Apps Script (V8)** с поддержкой **GigaChat API**, **Arena API** (опционально), **Google Calendar**, пользовательских агентов и изолированной памяти диалогов.
+Персональный Telegram-ассистент на базе **Google Apps Script (V8)** с **Finance Engine**, исправленным подключением и диагностикой **GigaChat API**, безопасной поддержкой **Arena API**, **Google Calendar** и локальной обработкой финансовых/диагностических команд (0 токенов LLM).
 
 Работает в облаке Google — без VPS, без домена и без постоянно включённого компьютера. Исходный код хранится на GitHub; секретные ключи хранятся **только** в приватных `Script Properties` вашей личной копии проекта Google Apps Script.
 
-> **Важно:** репозиторий содержит исходный код и документацию, но не является уже развёрнутым сервером. Внешние API (Telegram, GigaChat, Arena API, Google Calendar) не вызывались в ходе локальных автотестов — после установки их необходимо проверить в вашем аккаунте.
+> **Важно:** репозиторий содержит исходный код и документацию, но не является уже развёрнутым сервером. Внешние API (Telegram, GigaChat, Arena API, Google Calendar) не вызывались в ходе локальных автотестов — после обновления проверьте подключения функциями `diagnoseGigaChat()` / `diagnoseArena()` в вашем Apps Script.
+
+## Новое в v1.5.0 — Finance Engine & GigaChat Repair
+
+- **💰 Финансы и баланс без нейросети (0 токенов):** `/balance`, `/arena_balance`, `/giga_balance`, `/expenses`, `/forecast`, `/lastcost`, `/limits`, `/pricing`, `/speed` + разговорные фразы и опечатки (`сколько кридитов осталось`, `че по деньгам`, `баласн`, `расхады`).
+- **🛡 Защита от случайных расходов:** по умолчанию `BLOCK_UNKNOWN_PRICING = true`, целочисленный учёт в нано-единицах (`1e9`), идемпотентный лист `FinanceTransactions`, атомарное резервирование при параллельных запросах, лимиты на запрос/день/месяц, мин. защитный остаток и предупреждения 50% / 75% / 90%.
+- **🔧 Единое подключение и диагностика GigaChat (`HubGigaConnection` + `diagnoseGigaChat()`):** проверка формата `GIGA_AUTH`, классификация `GIGA_TLS_ERROR` / `GIGA_NETWORK_UNAVAILABLE`, авто-refresh на HTTP 401, официальный `GET /v1/balance` (пакеты токенов; штатный ответ при `403` pay-as-you-go).
+- **⏱ Телеметрия `/speed`:** разделяет задержку 1-минутного polling-триггера Telegram от времени локальной/LLM/Telegram обработки; глобальный `LockService` освобождается до вызовов LLM.
+- **Панель управления (`Dashboard.html`):** вкладки **«Обзор»**, **«💰 Финансы»** и **«💳 Тарифы и скорость»**.
 
 ## Возможности
 
@@ -32,13 +40,21 @@ AI-Hub/
 │   ├── appsscript.json       # Манифест GAS V8, минимальные OAuth scopes, Calendar API v3
 │   ├── Config.gs             # Константы, настройки, безопасный экспорт/сброс
 │   ├── Security.gs           # Маскирование секретов, валидация URL, привязка владельца, JSON-парсер
+│   ├── FinanceConfig.gs      # Конфигурация финансов и нано-арифметика (1e9)
+│   ├── Performance.gs        # Телеметрия задержек (/speed) без секретов
 │   ├── Statistics.gs         # Дневной/месячный учёт токенов, опциональная стоимость Arena
-│   ├── Storage.gs            # Опциональная запись журнала/истории в приватную Google Таблицу
+│   ├── Storage.gs            # Хранилище в приватной Google Таблице (+ SPREADSHEET_ID)
 │   ├── Memory.gs             # Многосессионная изолированная память (Reply -> Session)
 │   ├── Keyboard.gs           # Reply- и inline-клавиатуры Telegram
-│   ├── Telegram.gs           # Клиент Bot API, polling, дедупликация, sendDocument
-│   ├── GigaChat.gs           # OAuth, GET /v1/models, POST /v1/chat/completions, лимиты
-│   ├── Arena.gs              # Официальный Arena API (выключен по умолчанию)
+│   ├── FinanceKeyboard.gs    # Inline-кнопки fin:* для баланса и диагностики
+│   ├── Telegram.gs           # Клиент Bot API, polling (lock до LLM), sendDocument
+│   ├── GigaChatConnection.gs # Единый клиент OAuth, /models, /balance (strict TLS)
+│   ├── ProviderDiagnostics.gs# diagnoseGigaChat(), diagnoseArena(), cooldown
+│   ├── FinancePricing.gs     # Тарифы моделей, кешированные токены, arena-auto адаптер
+│   ├── FinanceLedger.gs      # FinanceTransactions, идемпотентность, резервирование бюджета
+│   ├── GigaChat.gs           # Обёртка генерации GigaChat поверх HubGigaConnection
+│   ├── Arena.gs              # Официальный Arena API (402/422, Trace ID, резервирование)
+│   ├── FinanceLocalEngine.gs # Локальные команды финансов и Damerau-Levenshtein опечатки
 │   ├── Calendar.gs           # Часовой пояс Asia/Krasnoyarsk, календарь, свободные окна, v3 instances
 │   ├── CalendarPlanner.gs    # Валидация JSON-плана, предпросмотр, подтверждение, undo
 │   ├── Router.gs             # Локальная и опциональная GigaChat-классификация
@@ -48,23 +64,29 @@ AI-Hub/
 │   ├── Installer.gs          # install(), restartBot(), stopBot(), триггеры, сводка
 │   ├── Main.gs               # Главный диспетчер Telegram-обновлений
 │   ├── Setup.html            # Мастер настройки (HTML Service)
-│   └── Dashboard.html        # Панель управления (HTML Service)
+│   └── Dashboard.html        # Панель управления (Обзор, Финансы, Тарифы и скорость)
 ├── dist/
-│   ├── AI-Hub.gs             # Объединённые модули (без встроенного HTML)
-│   └── AI-Hub-Standalone.gs  # Установка ОДНИМ файлом (всё + Setup.html + Dashboard.html)
+│   ├── AI-Hub.gs             # Объединённые 25 модулей (без встроенного HTML)
+│   ├── AI-Hub-Standalone.gs  # Установка ОДНИМ файлом (всё + Setup.html + Dashboard.html)
+│   └── AI-Hub-v1.5.0.tar.gz  # Архив исходников и документации (без секретов)
 ├── docs/
 │   ├── INSTALL.md            # Установка (шаблон Google Таблицы и ручная)
-│   ├── GIGACHAT.md           # GigaChat API, миграция на api.giga.chat, TLS/порт 9443
+│   ├── UPDATE.md             # Обновление без потери настроек и ключей
+│   ├── FINANCE.md            # Баланс, тарифы, безопасность и локальные команды
+│   ├── DIAGNOSTICS.md        # diagnoseGigaChat(), коды ошибок и /speed
+│   ├── GIGACHAT.md           # GigaChat API, api.giga.chat, TLS/порт 9443, облака в РФ
 │   ├── ARENA.md              # Официальный Arena API и ограничения
 │   ├── TELEGRAM.md           # Создание бота и Deep Link привязка
 │   ├── CALENDAR.md           # Мульти-календарь, повторения и правила безопасности
 │   └── TROUBLESHOOTING.md    # Диагностика и частые ошибки
 └── tests/
     ├── helpers/gasMock.js    # Мок среды Google Apps Script
+    ├── finance.test.js       # Finance Engine, GigaChat Repair, диагностика, опечатки
     ├── router.test.js
     ├── calendar.test.js
     ├── budget.test.js
     ├── telegram.test.js
+    ├── standalone.test.js
     └── security.test.js
 ```
 

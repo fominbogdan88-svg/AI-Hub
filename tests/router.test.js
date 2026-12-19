@@ -71,7 +71,8 @@ test('Передача ответа по Telegram Reply возвращает к 
       ARENA_ENABLED: 'true',
       ARENA_KEY: 'sk-test-arena-key-123456',
       ARENA_URL: 'https://api.arena.ai/v1/chat/completions',
-      ARENA_STUDY_MODEL: 'arena-auto'
+      ARENA_STUDY_MODEL: 'arena-auto',
+      BLOCK_UNKNOWN_PRICING: 'false'
     },
     fetchHandler: (url, params) => {
       if (url.includes('arena.ai/v1/chat/completions')) {

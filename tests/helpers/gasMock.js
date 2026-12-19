@@ -188,7 +188,54 @@ function createGasContext(options) {
       appendRow: (r) => { rows.push(r.slice()); },
       setFrozenRows: () => {},
       getLastRow: () => rows.length,
-      deleteRows: (start, num) => { rows.splice(start - 1, num); }
+      deleteRows: (start, num) => { rows.splice(start - 1, num); },
+      getRange: (row, col, numRows, numCols) => {
+        const rStart = row - 1;
+        const cStart = col - 1;
+        const rCount = numRows || 1;
+        const cCount = numCols || 1;
+        return {
+          getValues: () => {
+            const out = [];
+            for (let i = 0; i < rCount; i++) {
+              const src = rows[rStart + i] || [];
+              const line = [];
+              for (let j = 0; j < cCount; j++) {
+                line.push(src[cStart + j] === undefined ? '' : src[cStart + j]);
+              }
+              out.push(line);
+            }
+            return out;
+          },
+          setValues: (values) => {
+            for (let i = 0; i < values.length; i++) {
+              while (rows.length <= rStart + i) rows.push([]);
+              for (let j = 0; j < values[i].length; j++) {
+                rows[rStart + i][cStart + j] = values[i][j];
+              }
+            }
+          },
+          createTextFinder: (needle) => {
+            const cfg = { exact: false, target: String(needle) };
+            const finder = {
+              matchEntireCell: (flag) => { cfg.exact = Boolean(flag); return finder; },
+              useRegularExpression: () => finder,
+              findNext: () => {
+                for (let i = 0; i < rCount; i++) {
+                  const src = rows[rStart + i] || [];
+                  for (let j = 0; j < cCount; j++) {
+                    const cell = String(src[cStart + j] === undefined ? '' : src[cStart + j]);
+                    const matched = cfg.exact ? cell === cfg.target : cell.includes(cfg.target);
+                    if (matched) return { getRow: () => rStart + i + 1, getColumn: () => cStart + j + 1 };
+                  }
+                }
+                return null;
+              }
+            };
+            return finder;
+          }
+        };
+      }
     };
     sheets.set(name, sheetObj);
     return sheetObj;
@@ -253,6 +300,8 @@ function createGasContext(options) {
         const buf = crypto.createHash('sha256').update(String(text), 'utf8').digest();
         return Array.from(buf);
       },
+      base64EncodeWebSafe: (bytes) => Buffer.from(bytes.map(b => b & 0xff)).toString('base64')
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
       DigestAlgorithm: { SHA_256: 'SHA_256' },
       Charset: { UTF_8: 'UTF_8' }
     },
@@ -272,6 +321,11 @@ function createGasContext(options) {
         getSheetByName: (name) => sheets.get(name) || null,
         insertSheet: (name) => makeSheet(name)
       }),
+      openById: () => ({
+        getSheetByName: (name) => sheets.get(name) || null,
+        insertSheet: (name) => makeSheet(name)
+      }),
+      flush: () => {},
       getUi: () => { throw new Error('NO_UI_IN_TESTS'); }
     },
     ScriptApp: {
@@ -332,10 +386,12 @@ function createGasContext(options) {
   const ctx = vm.createContext(sandbox);
   vm.runInContext(code, ctx, { filename: 'dist/AI-Hub.gs' });
   const exported = vm.runInContext(
-    '({ AIHUB_APP, AIHubConfig, AIHubSecurity, AIHubStats, AIHubStorage, AIHubMemory, ' +
-    'AIHubKeyboard, AIHubTelegram, AIHubGigaChat, AIHubArena, AIHubCalendar, ' +
-    'AIHubCalendarPlanner, AIHubRouter, AIHubAgents, AIHubTasks, AIHubDashboard, ' +
-    'AIHubInstaller, AIHubMain })',
+    '({ AIHUB_APP, AIHubConfig, AIHubSecurity, HubFinanceConfig, AIHubPerf, AIHubStats, AIHubStorage, AIHubMemory, ' +
+    'AIHubKeyboard, HubFinanceKeyboard, AIHubTelegram, HubGigaConnection, HubProviderDiagnostics, ' +
+    'HubFinancePricing, HubFinanceLedger, AIHubGigaChat, AIHubArena, HubFinanceLocalEngine, ' +
+    'AIHubCalendar, AIHubCalendarPlanner, AIHubRouter, AIHubAgents, AIHubTasks, AIHubDashboard, ' +
+    'AIHubInstaller, AIHubMain, diagnoseGigaChat, diagnoseArena, diagnoseAllProviders, ' +
+    'initializeFinanceEngine, openFinanceDashboard, openFinanceDiagnostics })',
     ctx
   );
   Object.assign(ctx, exported);
