@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Hub — Панель управления</title>
+  <style>
+    :root {
+      --bg: #0D1117;
+      --card: #161B22;
+      --border: #30363D;
+      --text: #E6EDF3;
+      --muted: #8B949E;
+      --blue: #58A6FF;
+      --green: #3FB950;
+      --amber: #D29922;
+      --red: #F85149;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .container { max-width: 820px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .title { font-size: 20px; font-weight: 700; letter-spacing: 0.04em; }
+    .title span { color: var(--blue); }
+
+    .meta { font-size: 12px; color: var(--muted); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .card:hover { border-color: #484F58; }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .value { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .ok { color: var(--green); }
+    .warn { color: var(--amber); }
+    .blue { color: var(--blue); }
+    .err { color: var(--red); }
+
+    .bar-bg {
+      height: 6px;
+      background: #21262D;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--green);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .bar-fill.blue { background: var(--blue); }
+
+    .toggles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #30363D;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .slider:before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      background: #E6EDF3;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+
+    .switch input:checked + .slider { background: var(--green); }
+    .switch input:checked + .slider:before { transform: translateX(18px); }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #21262D;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .btn:hover { border-color: var(--blue); }
+    .btn.danger { border-color: rgba(248, 81, 73, 0.4); color: var(--red); }
+
+    .logs {
+      margin-top: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+
+    .log-item {
+      padding: 6px 8px;
+      border-bottom: 1px solid #21262D;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .notice {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      background: rgba(88, 166, 255, 0.1);
+      border: 1px solid rgba(88, 166, 255, 0.3);
+      color: var(--blue);
+      display: none;
+      white-space: pre-wrap;
+    }
+
+    .notice.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title"><span>◈</span> AI HUB — Панель управления</div>
+        <div class="meta" id="headerMeta">Загрузка состояния...</div>
+      </div>
+      <button class="btn" type="button" id="btnRefresh">Обновить</button>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Telegram</h3>
+        <div class="value" id="stTg">—</div>
+        <div class="sub" id="stPoll">—</div>
+      </div>
+      <div class="card">
+        <h3>Активный провайдер</h3>
+        <div class="value" id="stProvider">—</div>
+        <div class="sub" id="stModel">—</div>
+      </div>
+      <div class="card">
+        <h3>Google Календарь</h3>
+        <div class="value" id="stCal">—</div>
+        <div class="sub" id="stCalMeta">—</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>GigaChat токены</h3>
+        <div class="value ok" id="gigaToday">0</div>
+        <div class="sub" id="gigaSub">Месяц: 0 · Запросов: 0</div>
+        <div class="bar-bg"><div class="bar-fill" id="gigaBar" style="width:0%"></div></div>
+      </div>
+      <div class="card">
+        <h3>Arena API токены</h3>
+        <div class="value blue" id="arenaToday">0</div>
+        <div class="sub" id="arenaSub">Месяц: 0 · Тарифы не заданы</div>
+        <div class="bar-bg"><div class="bar-fill blue" id="arenaBar" style="width:0%"></div></div>
+      </div>
+      <div class="card">
+        <h3>Локально и очередь</h3>
+        <div class="value" id="localCount">0</div>
+        <div class="sub" id="queueSub">В очереди: 0 · Синхронизация: —</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 14px;">
+      <h3>Переключатели</h3>
+      <div class="toggles">
+        <div class="toggle-row">
+          <span>GigaChat (вкл) / Arena API (выкл)</span>
+          <label class="switch"><input type="checkbox" id="tgProvider"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Изменение календаря</span>
+          <label class="switch"><input type="checkbox" id="tgCalWrite"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Подтверждение изменений (обязательно)</span>
+          <label class="switch"><input type="checkbox" id="tgConfirm" checked disabled><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Автомаршрутизация</span>
+          <label class="switch"><input type="checkbox" id="tgAutoRoute"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Экономичный режим</span>
+          <label class="switch"><input type="checkbox" id="tgEconomy"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Ежедневное расписание</span>
+          <label class="switch"><input type="checkbox" id="tgDigest"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Сохранять историю в Таблице</span>
+          <label class="switch"><input type="checkbox" id="tgHistory"><span class="slider"></span></label>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" type="button" id="btnDiag">Диагностика</button>
+        <button class="btn" type="button" id="btnExport">Экспорт без секретов</button>
+        <button class="btn danger" type="button" id="btnClearHistory">Очистить историю</button>
+      </div>
+      <div class="notice" id="notice"></div>
+    </div>
+
+    <div class="card">
+      <h3>Последние операции</h3>
+      <div class="logs" id="logsBox"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function byId(id) { return document.getElementById(id); }
+
+      function showNotice(text) {
+        var el = byId("notice");
+        el.textContent = text;
+        el.classList.add("show");
+      }
+
+      function render(state) {
+        if (!state) return;
+        byId("headerMeta").textContent =
+          "Версия " + state.version + " · " + state.timezone +
+          " · Триггеры: " + (state.triggersActive ? "активны" : "остановлены");
+
+        var tgOk = state.secretsConfigured && state.secretsConfigured.botToken;
+        var ownerOk = state.secretsConfigured && state.secretsConfigured.ownerLinked;
+        byId("stTg").textContent = tgOk ? (ownerOk ? "Подключён" : "Ждёт /link") : "Не настроен";
+        byId("stTg").className = "value " + (tgOk ? (ownerOk ? "ok" : "warn") : "err");
+        byId("stPoll").textContent = "Последний опрос: " + (state.lastPollAt ? state.lastPollAt.slice(0, 19).replace("T", " ") : "—");
+
+        var isArena = state.provider === "arena";
+        byId("stProvider").textContent = isArena ? "Arena API" : "GigaChat";
+        byId("stProvider").className = "value " + (isArena ? "blue" : "ok");
+        byId("stModel").textContent = "Модель: " + (state.activeModel || "—");
+
+        byId("stCal").textContent = state.calendars.length + " шт.";
+        byId("stCalMeta").textContent = (state.calendarWrite ? "Чтение и запись" : "Только чтение") +
+          " · v3 API: " + (state.advancedCalendarApi ? "вкл" : "выкл");
+
+        var g = state.stats.giga;
+        byId("gigaToday").textContent = g.today + " / " + g.dailyLimit;
+        byId("gigaSub").textContent = "Месяц: " + g.month + " / " + g.monthlyLimit + " · Запросов: " + g.calls;
+        byId("gigaBar").style.width = Math.min(100, Math.round((g.today / Math.max(1, g.dailyLimit)) * 100)) + "%";
+
+        var a = state.stats.arena;
+        byId("arenaToday").textContent = a.today + " / " + a.dailyLimit;
+        byId("arenaSub").textContent = "Месяц: " + a.month + " / " + a.monthlyLimit +
+          (a.hasTariff && a.estimatedMonthlyCost !== null
+            ? (" · ~$" + a.estimatedMonthlyCost.toFixed(4))
+            : " · Тарифы не заданы");
+        byId("arenaBar").style.width = Math.min(100, Math.round((a.today / Math.max(1, a.dailyLimit)) * 100)) + "%";
+
+        byId("localCount").textContent = String(state.stats.localCommands || 0);
+        byId("queueSub").textContent = "В очереди: " + state.queueCount +
+          " · Таблица: " + (state.sheetConnected ? "подключена" : "нет");
+
+        byId("tgProvider").checked = !isArena;
+        byId("tgCalWrite").checked = Boolean(state.calendarWrite);
+        byId("tgConfirm").checked = true;
+        byId("tgAutoRoute").checked = Boolean(state.autoRoute);
+        byId("tgEconomy").checked = Boolean(state.economyMode);
+        byId("tgDigest").checked = Boolean(state.dailyDigestEnabled);
+        byId("tgHistory").checked = Boolean(state.historyEnabled);
+
+        var logsBox = byId("logsBox");
+        logsBox.textContent = "";
+        var logs = state.recentLogs || [];
+        if (!logs.length) {
+          var empty = document.createElement("div");
+          empty.className = "sub";
+          empty.textContent = "Журнал пока пуст.";
+          logsBox.appendChild(empty);
+        } else {
+          logs.forEach(function (item) {
+            var row = document.createElement("div");
+            row.className = "log-item";
+            var left = document.createElement("span");
+            left.textContent = "[" + item.type + "] " + item.summary;
+            var right = document.createElement("span");
+            right.className = item.status === "error" ? "err" : "sub";
+            right.textContent = (item.at || "").slice(11, 19);
+            row.appendChild(left);
+            row.appendChild(right);
+            logsBox.appendChild(row);
+          });
+        }
+      }
+
+      function bindToggle(elId, key, mapFn) {
+        byId(elId).addEventListener("change", function () {
+          var val = mapFn ? mapFn(this.checked) : this.checked;
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (res && res.ok) {
+                render(res.state);
+              } else {
+                showNotice("⚠️ " + (res ? res.error : "Не удалось обновить настройку."));
+                load();
+              }
+            })
+            .dash_toggle(key, val);
+        });
+      }
+
+      function load() {
+        google.script.run.withSuccessHandler(render).dash_getState();
+      }
+
+      bindToggle("tgProvider", "provider", function (checked) { return checked ? "giga" : "arena"; });
+      bindToggle("tgCalWrite", "calendarWrite");
+      bindToggle("tgAutoRoute", "autoRoute");
+      bindToggle("tgEconomy", "economyMode");
+      bindToggle("tgDigest", "dailyDigestEnabled");
+      bindToggle("tgHistory", "historyEnabled");
+
+      byId("btnRefresh").addEventListener("click", load);
+      byId("btnDiag").addEventListener("click", function () {
+        showNotice("Проверяю подключения...");
+        google.script.run.withSuccessHandler(function (d) {
+          showNotice(
+            "Telegram: " + (d.telegram.ok ? ("OK @" + d.telegram.username) : d.telegram.error) + "\n" +
+            "GigaChat: " + (d.gigachat.ok ? "OK" : d.gigachat.error) + "\n" +
+            "Arena API: " + d.arena.status + "\n" +
+            "Календарей: " + d.calendars.count + " · v3 API: " + (d.calendars.advancedApi ? "вкл" : "выкл")
+          );
+        }).dash_diagnostics();
+      });
+
+      byId("btnExport").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (data) {
+          showNotice(JSON.stringify(data, null, 2));
+        }).dash_exportSafe();
+      });
+
+      byId("btnClearHistory").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.ok) {
+            render(res.state);
+            showNotice("История диалогов очищена.");
+          }
+        }).dash_clearHistory();
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

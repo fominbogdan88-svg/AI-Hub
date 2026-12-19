@@ -1,0 +1,32 @@
+# Secrets & credentials — NEVER commit!
+.env
+.env.*
+!.env.example
+.clasprc.json
+.clasp.json
+*.key
+*.pem
+*.crt
+*.p12
+credentials*.json
+client_secret*.json
+secrets*.json
+token*.json
+
+# Private exports & backups
+settings-export*.json
+history-export*.json
+*.backup.json
+calendar-dump*.json
+
+# Local tooling / OS / editor
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+tmp/
+temp/
+coverage/
