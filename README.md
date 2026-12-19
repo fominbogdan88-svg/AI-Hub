@@ -50,7 +50,8 @@ AI-Hub/
 │   ├── Setup.html            # Мастер настройки (HTML Service)
 │   └── Dashboard.html        # Панель управления (HTML Service)
 ├── dist/
-│   └── AI-Hub.gs             # Объединённый файл для ручной установки
+│   ├── AI-Hub.gs             # Объединённые модули (без встроенного HTML)
+│   └── AI-Hub-Standalone.gs  # Установка ОДНИМ файлом (всё + Setup.html + Dashboard.html)
 ├── docs/
 │   ├── INSTALL.md            # Установка (шаблон Google Таблицы и ручная)
 │   ├── GIGACHAT.md           # GigaChat API, миграция на api.giga.chat, TLS/порт 9443
@@ -70,7 +71,7 @@ AI-Hub/
 ## Быстрый старт (без программирования)
 
 1. Создайте нового Telegram-бота через [@BotFather](https://t.me/BotFather) и сохраните токен.
-2. Пошагово выполните [docs/INSTALL.md](docs/INSTALL.md) (через приватную Google Таблицу с мастером настройки или через один файл [`dist/AI-Hub.gs`](dist/AI-Hub.gs)).
+2. Пошагово выполните [docs/INSTALL.md](docs/INSTALL.md) — самый быстрый вариант: вставить **один файл** [`dist/AI-Hub-Standalone.gs`](dist/AI-Hub-Standalone.gs) в `Code.gs` привязанной Google Таблицы (включая встроенные `Setup.html` и `Dashboard.html`).
 3. Ключ GigaChat можно подключить позже — расписание, задачи и кнопки Telegram работают сразу без нейросети. Подробности: [docs/GIGACHAT.md](docs/GIGACHAT.md).
 
 ## Разработка и автотесты

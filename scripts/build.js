@@ -13,6 +13,7 @@ const ROOT = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT, 'src');
 const DIST_DIR = path.join(ROOT, 'dist');
 const DIST_FILE = path.join(DIST_DIR, 'AI-Hub.gs');
+const DIST_STANDALONE_FILE = path.join(DIST_DIR, 'AI-Hub-Standalone.gs');
 
 const MODULE_ORDER = [
   'Config.gs',
@@ -108,6 +109,52 @@ function buildBundle() {
   return bundle;
 }
 
+function escapeJsString(value) {
+  return JSON.stringify(String(value))
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function buildStandaloneBundle(baseBundle) {
+  const version = readVersion();
+  const setupHtml = fs.readFileSync(path.join(SRC_DIR, 'Setup.html'), 'utf8').replace(/\r\n/g, '\n');
+  const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, 'Dashboard.html'), 'utf8').replace(/\r\n/g, '\n');
+
+  const header = [
+    '/**',
+    ' * AI Hub v' + version + ' — Standalone-сборка ОДНИМ ФАЙЛОМ для Google Apps Script (V8)',
+    ' *',
+    ' * Содержит ВСЕ 17 модулей src/*.gs, а также встроенные src/Setup.html и src/Dashboard.html.',
+    ' * Просто вставьте весь этот файл в Code.gs вашего проекта Apps Script (отдельные HTML-файлы',
+    ' * создавать не нужно!).',
+    ' *',
+    ' * Что дополнительно задать в настройках проекта Apps Script (в файл .gs не встраивается):',
+    ' * 1. Часовой пояс: Asia/Krasnoyarsk',
+    ' * 2. Для переноса отдельных повторений: Службы (+) -> Google Calendar API v3 -> Добавить',
+    ' *    (или вставьте содержимое src/appsscript.json в манифест).',
+    ' *',
+    ' * Секретные ключи (BOT_TOKEN, GIGA_AUTH, ARENA_KEY) вводятся ТОЛЬКО вами через мастер',
+    ' * настройки или Script Properties и НИКОГДА не хранятся в этом файле.',
+    ' */',
+    '',
+    'const AIHUB_EMBEDDED_HTML = {',
+    '  setup: ' + escapeJsString(setupHtml) + ',',
+    '  dashboard: ' + escapeJsString(dashboardHtml),
+    '};',
+    ''
+  ].join('\n');
+
+  const standalone = header + '\n' + baseBundle;
+
+  try {
+    new vm.Script(standalone, { filename: 'dist/AI-Hub-Standalone.gs' });
+  } catch (err) {
+    throw new Error('Синтаксическая ошибка в dist/AI-Hub-Standalone.gs: ' + err.message);
+  }
+
+  return standalone;
+}
+
 function validateStaticAssets() {
   // Проверка манифеста appsscript.json
   const manifestPath = path.join(SRC_DIR, 'appsscript.json');
@@ -137,26 +184,41 @@ function main() {
   const checkOnly = process.argv.includes('--check');
   validateStaticAssets();
   const bundle = buildBundle();
+  const standalone = buildStandaloneBundle(bundle);
 
   if (checkOnly) {
     if (!fs.existsSync(DIST_FILE)) {
       throw new Error('dist/AI-Hub.gs не найден. Запустите npm run build.');
     }
+    if (!fs.existsSync(DIST_STANDALONE_FILE)) {
+      throw new Error('dist/AI-Hub-Standalone.gs не найден. Запустите npm run build.');
+    }
     const existing = fs.readFileSync(DIST_FILE, 'utf8').replace(/\r\n/g, '\n');
+    const existingStandalone = fs.readFileSync(DIST_STANDALONE_FILE, 'utf8').replace(/\r\n/g, '\n');
     if (existing !== bundle) {
       throw new Error('dist/AI-Hub.gs устарел. Запустите npm run build.');
     }
-    console.log('OK: dist/AI-Hub.gs актуален и синтаксически корректен (' + bundle.length + ' символов).');
+    if (existingStandalone !== standalone) {
+      throw new Error('dist/AI-Hub-Standalone.gs устарел. Запустите npm run build.');
+    }
+    console.log(
+      'OK: dist/AI-Hub.gs (' + bundle.length + ' символов) и ' +
+      'dist/AI-Hub-Standalone.gs (' + standalone.length + ' символов) актуальны и синтаксически корректны.'
+    );
     return;
   }
 
   fs.mkdirSync(DIST_DIR, { recursive: true });
   fs.writeFileSync(DIST_FILE, bundle, 'utf8');
-  console.log('Собрано: dist/AI-Hub.gs (' + MODULE_ORDER.length + ' модулей, ' + Buffer.byteLength(bundle, 'utf8') + ' байт).');
+  fs.writeFileSync(DIST_STANDALONE_FILE, standalone, 'utf8');
+  console.log(
+    'Собрано: dist/AI-Hub.gs (' + MODULE_ORDER.length + ' модулей, ' + Buffer.byteLength(bundle, 'utf8') + ' байт) и ' +
+    'dist/AI-Hub-Standalone.gs (' + Buffer.byteLength(standalone, 'utf8') + ' байт).'
+  );
 }
 
 if (require.main === module) {
   main();
 }
 
-module.exports = { MODULE_ORDER, buildBundle };
+module.exports = { MODULE_ORDER, buildBundle, buildStandaloneBundle };

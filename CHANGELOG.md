@@ -8,7 +8,8 @@
   - **«Подключить Google Calendar»** (`setup_connectCalendars()`) — автопоиск и подключение `Биология`, `Русский`, `Учёба`, `Химия` с подробным статусом по каждому календарю.
   - **«Привязать Telegram»** (`setup_createTelegramLink()`) — генерация одноразовой Deep Link ссылки (с проверкой отсутствия webhook) и кнопка проверки статуса привязки.
 - Поле **«Месячный лимит токенов»** GigaChat в мастере настройки `src/Setup.html`.
-- Автотесты для Deep Linking, RPC-кнопок мастера и обновлённых лимитов по умолчанию.
+- Standalone-сборка одним файлом **`dist/AI-Hub-Standalone.gs`**, включающая все 17 модулей `src/*.gs` и встроенные `Setup.html` и `Dashboard.html` (`HtmlService.createHtmlOutput`).
+- Автотесты для Deep Linking, RPC-кнопок мастера, Standalone-сборки и обновлённых лимитов по умолчанию.
 
 ### Изменено
 - Лимиты GigaChat по умолчанию обновлены на `daily_token_limit: 3000` и `monthly_token_limit: 60000` (Arena `daily_token_limit: 10000` без изменений).

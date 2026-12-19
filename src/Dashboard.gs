@@ -28,25 +28,31 @@ function onOpen() {
 
 function openSetup() {
   try {
-    const html = HtmlService.createHtmlOutputFromFile("Setup")
+    const html = (typeof AIHUB_EMBEDDED_HTML !== "undefined" && AIHUB_EMBEDDED_HTML && AIHUB_EMBEDDED_HTML.setup)
+      ? HtmlService.createHtmlOutput(AIHUB_EMBEDDED_HTML.setup)
+      : HtmlService.createHtmlOutputFromFile("Setup");
+    html
       .setWidth(560)
       .setHeight(720)
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
     SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Мастер настройки");
   } catch (e) {
-    console.log("Для графического мастера добавьте Setup.html в проект Apps Script привязанной Google Таблицы.");
+    console.log("Для графического мастера добавьте Setup.html в проект Apps Script привязанной Google Таблицы или используйте dist/AI-Hub-Standalone.gs.");
   }
 }
 
 function openDashboard() {
   try {
-    const html = HtmlService.createHtmlOutputFromFile("Dashboard")
+    const html = (typeof AIHUB_EMBEDDED_HTML !== "undefined" && AIHUB_EMBEDDED_HTML && AIHUB_EMBEDDED_HTML.dashboard)
+      ? HtmlService.createHtmlOutput(AIHUB_EMBEDDED_HTML.dashboard)
+      : HtmlService.createHtmlOutputFromFile("Dashboard");
+    html
       .setWidth(880)
       .setHeight(680)
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
     SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Панель управления");
   } catch (e) {
-    console.log("Для панели управления добавьте Dashboard.html в проект Apps Script привязанной Google Таблицы.");
+    console.log("Для панели управления добавьте Dashboard.html в проект Apps Script привязанной Google Таблицы или используйте dist/AI-Hub-Standalone.gs.");
   }
 }
 
