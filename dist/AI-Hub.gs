@@ -1,5 +1,5 @@
 /**
- * AI Hub v1.5.0 — объединённая сборка для Google Apps Script (V8)
+ * AI Hub v2.0.0 — объединённая сборка для Google Apps Script (V8)
  *
  * ВНИМАНИЕ:
  * - Этот файл сгенерирован автоматически командой: npm run build
@@ -22,7 +22,7 @@
 
 const AIHUB_APP = {
   NAME: "AI Hub",
-  VERSION: "1.5.0",
+  VERSION: "2.0.0",
   DEFAULT_TZ: "Asia/Krasnoyarsk",
   OWNER_BINDING: "deep_link",
 
@@ -316,6 +316,8 @@ const AIHubConfig = {
       financeMonthlySpendLimit: this.get("ARENA_MONTHLY_SPEND_LIMIT", ""),
       financeMaxRequestCost: this.get("ARENA_MAX_REQUEST_COST", ""),
       financeMinBalance: this.get("ARENA_MIN_BALANCE", ""),
+      miniAppEnabled: this.getBool("MINI_APP_ENABLED", false),
+      miniAppMode: this.get("MINI_APP_MODE", "keyboard"),
       selectedCalendars: (this.getJson("CALENDARS", []) || []).map(c => ({
         name: c.name
       })),
@@ -425,7 +427,7 @@ const AIHubSecurity = {
   sanitizeError(error) {
     if (!error) return "UNKNOWN_ERROR";
     const msg = typeof error === "string" ? error : (error.message || error.name || "ERROR");
-    const known = /^(GIGA|ARENA|TG|CALENDAR|STORAGE|SETUP|FINANCE|GAS|SPREADSHEET|INVALID|TRANSACTION)_[A-Z0-9_]+$/;
+    const known = /^(GIGA|ARENA|TG|CALENDAR|STORAGE|SETUP|FINANCE|GAS|SPREADSHEET|INVALID|TRANSACTION|MINI_APP)_[A-Z0-9_]+$/;
     if (known.test(msg)) return msg;
     const cleaned = this.redact(msg).slice(0, 160);
     return cleaned || (error.name || "ERROR");
@@ -1647,17 +1649,25 @@ const AIHubMemory = {
 
 const AIHubKeyboard = {
   main() {
+    const keyboard = [
+      ["🟢 GigaChat", "🔵 Arena API"],
+      ["🧠 Автоматический режим"],
+      ["📅 Расписание", "💻 Код"],
+      ["📚 Учёба", "💬 Общение"],
+      ["🤖 Мои агенты", "📂 Мои чаты"],
+      ["➕ Новый чат", "📊 Статистика"],
+      ["💰 Баланс", "📋 Задачи"],
+      ["⚙️ Настройки", "❌ Отмена"]
+    ];
+    if (typeof AIHubMiniApp !== "undefined" && AIHubMiniApp.enabled()) {
+      try {
+        keyboard.unshift([AIHubMiniApp.keyboardButton()]);
+      } catch (ignored) {
+        // Если URL не подтверждён или некорректен — сохраняем рабочую обычную клавиатуру
+      }
+    }
     return {
-      keyboard: [
-        ["🟢 GigaChat", "🔵 Arena API"],
-        ["🧠 Автоматический режим"],
-        ["📅 Расписание", "💻 Код"],
-        ["📚 Учёба", "💬 Общение"],
-        ["🤖 Мои агенты", "📂 Мои чаты"],
-        ["➕ Новый чат", "📊 Статистика"],
-        ["💰 Баланс", "📋 Задачи"],
-        ["⚙️ Настройки", "❌ Отмена"]
-      ],
+      keyboard: keyboard,
       resize_keyboard: true,
       is_persistent: true
     };
@@ -3689,12 +3699,78 @@ var HubFinanceLedger = (function () {
     return result;
   }
 
+  function setWalletBalance(wallet, amount, currency, note) {
+    if (['auto', 'all'].indexOf(wallet) < 0) {
+      throw new Error('INVALID_WALLET');
+    }
+    if (amount === null || amount === undefined || String(amount).trim() === '') {
+      throw new Error('INVALID_BALANCE');
+    }
+    var num = Number(String(amount).replace(',', '.'));
+    if (!Number.isFinite(num) || num < 0) {
+      throw new Error('INVALID_BALANCE');
+    }
+    var cleanCur = String(currency || 'USD').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'USD';
+    var rec = {
+      wallet: wallet,
+      amountNano: CFG.toNano(String(amount).replace(',', '.')),
+      currency: cleanCur,
+      syncedAt: new Date().toISOString(),
+      source: 'manual_confirmed',
+      note: String(note || '').trim().slice(0, 120)
+    };
+    CFG.properties().setProperty('HUB_ARENA_WALLET_' + wallet.toUpperCase(), JSON.stringify(rec));
+    invalidateSummary('arena');
+    return {
+      ok: true,
+      wallet: wallet,
+      amount: CFG.fromNano(rec.amountNano),
+      currency: cleanCur,
+      syncedAt: rec.syncedAt
+    };
+  }
+
+  function walletsSummary() {
+    function readWallet(w) {
+      var raw = CFG.properties().getProperty('HUB_ARENA_WALLET_' + w.toUpperCase());
+      if (!raw) return null;
+      try {
+        var r = JSON.parse(raw);
+        return {
+          wallet: w,
+          amountNano: Number(r.amountNano),
+          amount: CFG.fromNano(r.amountNano),
+          currency: r.currency || 'USD',
+          syncedAt: r.syncedAt || null,
+          source: r.source || 'manual_confirmed'
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+    var autoW = readWallet('auto');
+    var allW = readWallet('all');
+    var sameCur = autoW && allW && autoW.currency === allW.currency;
+    var totalNano = (autoW || allW)
+      ? ((autoW ? autoW.amountNano : 0) + (allW && (!autoW || sameCur) ? allW.amountNano : 0))
+      : null;
+    return {
+      auto: autoW,
+      all: allW,
+      totalNano: totalNano,
+      total: totalNano !== null ? CFG.fromNano(totalNano) : null,
+      currency: (autoW && autoW.currency) || (allW && allW.currency) || (CFG.get('ARENA_CURRENCY') || 'USD')
+    };
+  }
+
   return {
     SHEET: SHEET,
     HEADERS: HEADERS,
     initialize: initialize,
     recordRequest: recordRequest,
     setBalance: setBalance,
+    setWalletBalance: setWalletBalance,
+    walletsSummary: walletsSummary,
     reserveBudget: reserveBudget,
     releaseReservation: releaseReservation,
     summary: summary,
@@ -4332,10 +4408,13 @@ var HubFinanceLocalEngine = (function () {
       'цена последнего запроса', 'последний расход', 'сколько потратил на последний запрос'
     ],
     expenses: [
-      '/expenses', '/usage_today', '/usage_week', '/usage_month',
+      '/expenses',
       'расходы', 'покажи расходы', 'сколько потратил', 'сколько денег потратил',
       'сколько потрачено', 'сколько ушло денег', 'траты', 'покажи траты'
     ],
+    usageToday: ['/usage_today', 'расход за сегодня', 'сколько сегодня потратил'],
+    usageWeek: ['/usage_week', 'расход за неделю', 'сколько за неделю потратил'],
+    usageMonth: ['/usage_month', 'расход за месяц', 'сколько за месяц потратил'],
     limits: [
       '/limits',
       'лимиты', 'мои лимиты', 'какие лимиты', 'лимит токенов', 'ограничения бюджета'
@@ -4474,6 +4553,17 @@ var HubFinanceLocalEngine = (function () {
       lines.push('Без учёта неизвестных расходов: ' + money(data.balanceNano, data.currency));
     } else {
       lines.push('💵 Расчётный баланс: ' + money(data.balanceNano, data.currency));
+    }
+
+    var wallets = typeof HubFinanceLedger.walletsSummary === 'function' ? HubFinanceLedger.walletsSummary() : null;
+    if (wallets && (wallets.auto || wallets.all)) {
+      lines.push('');
+      lines.push('👛 Кошельки Arena (подтверждено вручную):');
+      lines.push('  • Arena Auto only: ' + (wallets.auto ? money(wallets.auto.amountNano, wallets.auto.currency) : 'не синхронизирован'));
+      lines.push('  • All models: ' + (wallets.all ? money(wallets.all.amountNano, wallets.all.currency) : 'не синхронизирован'));
+      if (wallets.totalNano !== null) {
+        lines.push('  • Суммарно: ' + money(wallets.totalNano, wallets.currency));
+      }
     }
 
     lines.push('');
@@ -4636,6 +4726,32 @@ var HubFinanceLocalEngine = (function () {
       }
       case 'expenses':
         return formatExpenses();
+      case 'usageToday': {
+        var td = HubFinanceLedger.summary('arena');
+        var tdCur = td.currency || HubFinanceConfig.get('ARENA_CURRENCY') || 'USD';
+        return '☀️ Расход за сегодня (Arena API)\n\nЗапросов: ' + td.today.requests +
+          '\nТокенов: ' + td.today.tokens +
+          '\nИзвестные расходы: ' + (td.today.pricedRequests ? money(td.today.knownSpentNano, tdCur) : 'Нет данных') +
+          '\nБез цены: ' + td.today.unknownCosts +
+          '\n\n🟢 GigaChat сегодня: ' + AIHubStats.usedToday('giga') + ' / ' + AIHubStats.dailyLimit('giga') + ' ток.';
+      }
+      case 'usageWeek': {
+        var wk = HubFinanceLedger.summary('arena');
+        var wkCur = wk.currency || HubFinanceConfig.get('ARENA_CURRENCY') || 'USD';
+        return '📆 Расход за неделю (Arena API)\n\nЗапросов: ' + wk.week.requests +
+          '\nТокенов: ' + wk.week.tokens +
+          '\nИзвестные расходы: ' + (wk.week.pricedRequests ? money(wk.week.knownSpentNano, wkCur) : 'Нет данных') +
+          '\nБез цены: ' + wk.week.unknownCosts;
+      }
+      case 'usageMonth': {
+        var mo = HubFinanceLedger.summary('arena');
+        var moCur = mo.currency || HubFinanceConfig.get('ARENA_CURRENCY') || 'USD';
+        return '🗓️ Расход за месяц (Arena API)\n\nЗапросов: ' + mo.month.requests +
+          '\nТокенов: ' + mo.month.tokens +
+          '\nИзвестные расходы: ' + (mo.month.pricedRequests ? money(mo.month.knownSpentNano, moCur) : 'Нет данных') +
+          '\nБез цены: ' + mo.month.unknownCosts +
+          '\n\n🟢 GigaChat месяц: ' + AIHubStats.usedMonth('giga') + ' / ' + AIHubStats.monthlyLimit('giga') + ' ток.';
+      }
       case 'limits':
         return formatLimits();
       case 'pricing':
@@ -5105,6 +5221,73 @@ const AIHubCalendar = {
       out += this.fmt(d.range.start, "dd.MM") + "  " + bar + "  " + hours.toFixed(1) + " ч (" + d.events.length + ")\n";
     }
     out += "\nИтого за неделю: " + totalHours.toFixed(1) + " ч.";
+    return out;
+  },
+
+  /**
+   * Поиск домашних заданий, тестов и контрольных на ближайшие 7 дней (0 токенов).
+   */
+  formatHomework(now) {
+    if (!this.selectedCalendars().length) {
+      return "📚 Домашние задания и проверки\n\n⚠️ Календари ещё не подключены. Выберите календари в панели управления.";
+    }
+    const kw = /(домашк|дз\b|hw\b|тест|контрольн|зачет|зачёт|проверочн|сочинен|эссе|вариант)/i;
+    const cur = now || new Date();
+    const end = new Date(cur.getTime() + 7 * 86400000);
+    const items = this.eventsBetween(cur, end).filter(e => kw.test(String(e.title || "")));
+    let out = "📚 Домашние задания и проверки (7 дней)\n\n";
+    if (!items.length) {
+      return out + "На ближайшие 7 дней помеченных заданий не найдено.\n\n⚡ Использовано 0 токенов.";
+    }
+    items.forEach((item, idx) => {
+      const timeStr = item.allDay ? "Весь день" : (this.fmt(item.start) + "–" + this.fmt(item.end));
+      out += (idx + 1) + ". " + this.icon(item.calendarName) + " " + item.title + "\n" +
+        "   📅 " + this.fmt(item.start, "dd.MM") + " · 🕐 " + timeStr + " · 📂 " + item.calendarName + "\n";
+    });
+    out += "\n⚡ Использовано 0 токенов.";
+    return out;
+  },
+
+  /**
+   * Поиск пересечений (конфликтов) событий по всем выбранным календарям на 7 дней (0 токенов).
+   */
+  formatConflicts(now) {
+    if (!this.selectedCalendars().length) {
+      return "⚠️ Проверка пересечений\n\nКалендари ещё не подключены. Выберите календари в панели управления.";
+    }
+    const conflicts = [];
+    for (let i = 0; i < 7; i++) {
+      const d = this.eventsForDay(i, now);
+      const timed = d.events
+        .filter(e => !e.allDay && e.end.getTime() > e.start.getTime())
+        .sort((a, b) => a.start.getTime() - b.start.getTime());
+      for (let a = 0; a < timed.length; a++) {
+        for (let b = a + 1; b < timed.length; b++) {
+          if (timed[b].start.getTime() < timed[a].end.getTime()) {
+            conflicts.push({
+              date: this.fmt(d.range.start, "dd.MM.yyyy"),
+              first: timed[a],
+              second: timed[b]
+            });
+          } else {
+            break;
+          }
+        }
+      }
+    }
+    let out = "⚠️ Проверка пересечений (7 дней)\n\n";
+    if (!conflicts.length) {
+      return out + "✅ Пересечений между выбранными календарями не найдено.\n\n⚡ Использовано 0 токенов.";
+    }
+    conflicts.slice(0, 12).forEach((c, idx) => {
+      out += (idx + 1) + ". " + c.date + "\n" +
+        "   • " + this.fmt(c.first.start) + "–" + this.fmt(c.first.end) + " " + c.first.title + " (" + c.first.calendarName + ")\n" +
+        "   • " + this.fmt(c.second.start) + "–" + this.fmt(c.second.end) + " " + c.second.title + " (" + c.second.calendarName + ")\n";
+    });
+    if (conflicts.length > 12) {
+      out += "\n… и ещё " + (conflicts.length - 12) + " пересечений.";
+    }
+    out += "\n\n⚡ Использовано 0 токенов.";
     return out;
   }
 };
@@ -6956,6 +7139,102 @@ function dash_initFinanceLedger() {
   }
 }
 
+function dash_syncArenaWallet(wallet, amount, currency, confirmed) {
+  if (confirmed !== true) {
+    return { ok: false, error: "Подтвердите ручную синхронизацию кошелька." };
+  }
+  try {
+    var res = HubFinanceLedger.setWalletBalance(wallet, amount, currency);
+    AIHubStorage.logAction("finance_wallet", "Кошелёк Arena (" + wallet + ") синхронизирован.", "ok");
+    return { ok: true, result: res, wallets: HubFinanceLedger.walletsSummary() };
+  } catch (e) {
+    return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+  }
+}
+
+// ── Telegram Mini App (v2.0, только HTTPS и подтверждённый URL) ──
+
+function dash_getMiniAppState() {
+  return {
+    miniApp: AIHubMiniApp.statusInfo(),
+    wallets: HubFinanceLedger.walletsSummary()
+  };
+}
+
+function dash_saveMiniAppSettings(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "Некорректные данные." };
+  }
+  var url = String(payload.url || "").trim();
+  if (url && !AIHubMiniApp.isValidHttpsUrl(url)) {
+    return { ok: false, error: "Разрешён только валидный публичный HTTPS-адрес (HTTP и localhost запрещены)." };
+  }
+  if (payload.mode === "keyboard" || payload.mode === "backend") {
+    AIHubConfig.set("MINI_APP_MODE", payload.mode);
+  }
+  if (url) {
+    AIHubConfig.set("MINI_APP_URL", url);
+    if (payload.approveUrl === true) {
+      AIHubConfig.set("MINI_APP_APPROVED_URL", url);
+    }
+  }
+  if (typeof payload.enabled === "boolean") {
+    if (payload.enabled) {
+      var info = AIHubMiniApp.statusInfo();
+      if (!info.urlValidHttps || !info.urlApproved) {
+        return { ok: false, error: "Чтобы включить Mini App, сначала укажите и подтвердите точный HTTPS URL." };
+      }
+    }
+    AIHubConfig.set("MINI_APP_ENABLED", payload.enabled ? "true" : "false");
+  }
+  AIHubStorage.logAction("miniapp_settings", "Настройки Mini App обновлены.", "ok");
+  return { ok: true, miniApp: AIHubMiniApp.statusInfo() };
+}
+
+function dash_checkMiniAppUrl(urlOverride) {
+  var target = String(urlOverride || AIHubConfig.get("MINI_APP_URL", "")).trim();
+  if (!AIHubMiniApp.isValidHttpsUrl(target)) {
+    return { ok: false, error: "Неверный HTTPS-адрес приложения." };
+  }
+  try {
+    var resp = UrlFetchApp.fetch(target, {
+      method: "get",
+      muteHttpExceptions: true,
+      validateHttpsCertificates: true,
+      followRedirects: true
+    });
+    var code = resp.getResponseCode();
+    return { ok: code >= 200 && code < 400, status: code, url: target };
+  } catch (e) {
+    return { ok: false, error: "Не удалось открыть HTTPS-адрес приложения." };
+  }
+}
+
+function dash_sendMiniAppKeyboard() {
+  try {
+    if (!AIHubConfig.hasSecret("OWNER_ID")) {
+      return { ok: false, error: "Сначала привяжите владельца Telegram." };
+    }
+    AIHubTelegram.send("🚀 Клавиатура запуска AI Hub Mini App обновлена.", AIHubMiniApp.keyboard());
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+  }
+}
+
+function dash_disableMiniApp() {
+  AIHubConfig.set("MINI_APP_ENABLED", "false");
+  if (AIHubConfig.hasSecret("OWNER_ID")) {
+    try {
+      AIHubTelegram.send("⌨️ Mini App отключено. Возвращена обычная клавиатура AI Hub.", AIHubKeyboard.main());
+    } catch (ignored) {
+      // не критично
+    }
+  }
+  AIHubStorage.logAction("miniapp_disable", "Mini App отключено, обычная клавиатура восстановлена.", "ok");
+  return { ok: true, miniApp: AIHubMiniApp.statusInfo() };
+}
+
 // ====================================================================
 // МОДУЛЬ: src/Installer.gs
 // ====================================================================
@@ -7184,10 +7463,60 @@ const AIHubMain = {
       return;
     }
 
-    if (!message || !message.text) return;
+    if (!message) return;
     if (!AIHubSecurity.isOwnerMessage(message)) return;
 
+    // Приоритет Mini App web_app_data: обрабатывается ДО проверки message.text!
+    if (typeof AIHubMiniApp !== "undefined" && AIHubMiniApp.hasWebAppData(message)) {
+      const startedMa = Date.now();
+      AIHubMiniApp.handle(message, {
+        reply: (txt) => AIHubTelegram.send(txt),
+        localCommand: (req) => this.handleLocalMiniAppCommand(req.command, startedMa, message.date),
+        preparePrompt: (req) => {
+          const pending = AIHubMiniApp.storePendingTask(req);
+          AIHubTelegram.send(pending.previewText, pending.markup);
+        }
+      });
+      return;
+    }
+
+    if (!message.text) return;
     this.handleMessage(message);
+  },
+
+  handleLocalMiniAppCommand(command, startedAt, msgDateSec) {
+    AIHubStats.incLocal();
+    const start = startedAt || Date.now();
+    let handled = true;
+    const cmd = String(command || "").trim();
+
+    if (cmd === "/today") AIHubTelegram.send(AIHubCalendar.formatDaySchedule(0), AIHubKeyboard.calendarQuick());
+    else if (cmd === "/tomorrow") AIHubTelegram.send(AIHubCalendar.formatDaySchedule(1), AIHubKeyboard.calendarQuick());
+    else if (cmd === "/week") AIHubTelegram.send(AIHubCalendar.formatWeekSchedule(), AIHubKeyboard.calendarQuick());
+    else if (cmd === "/next") AIHubTelegram.send(AIHubCalendar.formatNextEvent());
+    else if (cmd === "/free") AIHubTelegram.send(AIHubCalendar.formatFreeSlots(0));
+    else if (cmd === "/homework") AIHubTelegram.send(AIHubCalendar.formatHomework());
+    else if (cmd === "/conflicts") AIHubTelegram.send(AIHubCalendar.formatConflicts());
+    else if (cmd === "/stats") AIHubTelegram.send(AIHubStats.formatTelegram());
+    else if (cmd === "/help") AIHubTelegram.send(AIHubMiniApp.formatHelp(), AIHubKeyboard.main());
+    else {
+      const fin = HubFinanceLocalEngine.handle(cmd, { fromTelegram: true });
+      if (fin && fin.handled) {
+        AIHubTelegram.send(fin.text, fin.markup || HubFinanceKeyboard.main());
+      } else {
+        handled = false;
+        AIHubTelegram.send("⚠️ Локальная команда «" + cmd + "» не поддерживается.");
+      }
+    }
+
+    AIHubPerf.record({
+      telegramMessageTime: msgDateSec ? msgDateSec * 1000 : 0,
+      processingStartedAt: start,
+      command: "ma:" + cmd,
+      provider: "local",
+      totalMs: Date.now() - start,
+      error: !handled
+    });
   },
 
   formatSettings() {
@@ -7237,6 +7566,24 @@ const AIHubMain = {
   handleCallback(data) {
     const parts = String(data || "").split(":");
     const kind = parts[0];
+
+    if (kind === "ma_ok" || kind === "ma_no") {
+      const consumed = AIHubMiniApp.consumePendingTask(parts[1]);
+      if (!consumed.ok) {
+        AIHubTelegram.send(consumed.error);
+        return;
+      }
+      if (kind === "ma_no") {
+        AIHubTelegram.send("❌ Задача из Mini App отменена.");
+        return;
+      }
+      const rec = consumed.record;
+      // Создаём независимую сессию для study / code, проходим стандартный бюджетный контроль
+      this.runAiRequest(rec.category, rec.text, {
+        forceNew: Boolean(rec.newConversation)
+      });
+      return;
+    }
 
     if (kind === "fin") {
       const action = HubFinanceKeyboard.resolveCallback(data);
@@ -7569,7 +7916,8 @@ const AIHubMain = {
         "/balance · /expenses · /forecast · /lastcost — финансы (0 токенов)\n" +
         "/arena_balance · /giga_balance · /limits · /pricing\n" +
         "/check_giga · /check_arena · /diagnostics · /speed\n" +
-        "/today · /tomorrow · /week — расписание\n" +
+        "/app · /app_status · /app_help — Telegram Mini App\n" +
+        "/today · /tomorrow · /week · /homework · /conflicts — расписание\n" +
         "/next · /free · /load — анализ дня и недели\n" +
         "/move завтра 3 19:00 — безопасный перенос\n" +
         "/giga · /arena — переключение провайдера\n" +
@@ -7631,6 +7979,43 @@ const AIHubMain = {
       return;
     }
 
+    if (text === "/app" || text === "/miniapp") {
+      if (!AIHubMiniApp.enabled()) {
+        AIHubTelegram.send(
+          "📱 Telegram Mini App сейчас отключено.\n\n" +
+          "Чтобы включить:\n" +
+          "1. Разместите интерфейс на HTTPS-хостинге.\n" +
+          "2. В панели Dashboard → «📱 Mini App» укажите и подтвердите точный HTTPS URL и включите приложение."
+        );
+        return;
+      }
+      try {
+        AIHubTelegram.send("🚀 Нажмите кнопку «Открыть AI Hub» на клавиатуре внизу:", AIHubMiniApp.keyboard());
+      } catch (e) {
+        AIHubTelegram.send("⚠️ Mini App не готово: " + AIHubSecurity.sanitizeError(e) + "\nПроверьте /app_status.");
+      }
+      return;
+    }
+    if (text === "/app_status") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubMiniApp.formatStatus());
+      return;
+    }
+    if (text === "/app_help") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubMiniApp.formatHelp());
+      return;
+    }
+    if (text === "/homework") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCalendar.formatHomework());
+      return;
+    }
+    if (text === "/conflicts") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCalendar.formatConflicts());
+      return;
+    }
     if (text === "/today" || text === "📆 Сегодня") {
       AIHubStats.incLocal();
       AIHubTelegram.send(AIHubCalendar.formatDaySchedule(0), AIHubKeyboard.calendarQuick());
@@ -7744,3 +8129,416 @@ const AIHubMain = {
     });
   }
 };
+
+// ====================================================================
+// МОДУЛЬ: src/MiniApp.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.0 — интеграция с Telegram Mini App (режим keyboard via sendData + заготовка backend).
+ *
+ * Гарантии безопасности:
+ * - По умолчанию отключено (MINI_APP_ENABLED = false).
+ * - Работает только по точному совпадению MINI_APP_URL и MINI_APP_APPROVED_URL (только HTTPS).
+ * - Проверяет владельца Telegram и личный чат (chat.type === 'private', from.id === chat.id === OWNER_ID).
+ * - Принимает строго белый список команд (allowlist) — неизвестные команды НЕ отправляются в LLM.
+ * - Ограничивает размер payload (<= 4096 байт) и длину промпта (1..1500 символов).
+ * - Все задания для нейросети из Mini App требуют СЕРВЕРНОГО подтверждения в Telegram
+ *   (клиентский confirm() в JS не считается разрешением на платный вызов).
+ */
+
+var AIHubMiniApp = (function () {
+  'use strict';
+
+  var COMMANDS = Object.freeze({
+    balance: '/balance',
+    arena_balance: '/arena_balance',
+    giga_balance: '/giga_balance',
+    expenses: '/expenses',
+    lastcost: '/lastcost',
+    forecast: '/forecast',
+    limits: '/limits',
+    pricing: '/pricing',
+    stats: '/stats',
+    usage_today: '/usage_today',
+    usage_week: '/usage_week',
+    usage_month: '/usage_month',
+    speed: '/speed',
+    check_giga: '/check_giga',
+    check_arena: '/check_arena',
+    diagnostics: '/diagnostics',
+    providers: '/providers',
+    today: '/today',
+    tomorrow: '/tomorrow',
+    week: '/week',
+    next: '/next',
+    free: '/free',
+    homework: '/homework',
+    conflicts: '/conflicts',
+    help: '/help'
+  });
+
+  var ROLES = Object.freeze(['assistant', 'study', 'code']);
+
+  var SUBJECTS = Object.freeze([
+    '',
+    'Биология',
+    'Химия',
+    'Русский язык',
+    'Другой предмет'
+  ]);
+
+  var PENDING_PREFIX = 'MA_PENDING_';
+
+  function props() {
+    return PropertiesService.getScriptProperties();
+  }
+
+  function cache() {
+    return CacheService.getScriptCache();
+  }
+
+  function enabled() {
+    return props().getProperty('MINI_APP_ENABLED') === 'true';
+  }
+
+  function mode() {
+    var m = String(props().getProperty('MINI_APP_MODE') || 'keyboard').trim().toLowerCase();
+    return m === 'backend' ? 'backend' : 'keyboard';
+  }
+
+  function isValidHttpsUrl(url) {
+    return /^https:\/\/[a-zA-Z0-9.-]+(?::\d{2,5})?(?:\/[a-zA-Z0-9._~:/?#[\]@!$&'()*+,;=%-]*)?$/.test(
+      String(url || '').trim()
+    ) && !/^https:\/\/localhost\b/i.test(String(url || '').trim()) &&
+      !/^https:\/\/127\.0\.0\.1\b/i.test(String(url || '').trim()) &&
+      !/[<>'"\s]/.test(String(url || '').trim());
+  }
+
+  function getUrl() {
+    var url = String(props().getProperty('MINI_APP_URL') || '').trim();
+    if (!isValidHttpsUrl(url)) {
+      throw new Error('MINI_APP_INVALID_URL');
+    }
+    var approvedUrl = String(props().getProperty('MINI_APP_APPROVED_URL') || '').trim();
+    if (!approvedUrl || url !== approvedUrl) {
+      throw new Error('MINI_APP_URL_NOT_APPROVED');
+    }
+    return url;
+  }
+
+  function statusInfo() {
+    var url = String(props().getProperty('MINI_APP_URL') || '').trim();
+    var approved = String(props().getProperty('MINI_APP_APPROVED_URL') || '').trim();
+    return {
+      enabled: enabled(),
+      mode: mode(),
+      urlConfigured: Boolean(url),
+      urlValidHttps: url ? isValidHttpsUrl(url) : false,
+      urlApproved: Boolean(url && approved && url === approved),
+      url: url,
+      approvedUrl: approved
+    };
+  }
+
+  function isOwner(message) {
+    var ownerId = props().getProperty('OWNER_ID');
+    if (!ownerId || !message || !message.from || !message.chat) {
+      return false;
+    }
+    return (
+      message.chat.type === 'private' &&
+      String(message.from.id) === String(ownerId) &&
+      String(message.chat.id) === String(ownerId)
+    );
+  }
+
+  function keyboardButton() {
+    if (!enabled()) {
+      throw new Error('MINI_APP_DISABLED');
+    }
+    return {
+      text: '🚀 Открыть AI Hub',
+      web_app: {
+        url: getUrl()
+      }
+    };
+  }
+
+  function keyboard() {
+    return {
+      keyboard: [
+        [keyboardButton()],
+        [{ text: '📆 Сегодня' }, { text: '💰 Баланс' }],
+        [{ text: '📊 Статистика' }, { text: '/diagnostics' }],
+        [{ text: '⚙️ Настройки' }, { text: '❌ Отмена' }]
+      ],
+      resize_keyboard: true,
+      is_persistent: true,
+      input_field_placeholder: 'Напиши вопрос или открой AI Hub'
+    };
+  }
+
+  function hasWebAppData(message) {
+    return Boolean(
+      message &&
+      message.web_app_data &&
+      typeof message.web_app_data.data === 'string'
+    );
+  }
+
+  function hasOwn(object, key) {
+    return Object.prototype.hasOwnProperty.call(object, key);
+  }
+
+  function parse(message) {
+    if (!enabled()) {
+      throw new Error('MINI_APP_DISABLED');
+    }
+    if (!isOwner(message)) {
+      throw new Error('MINI_APP_ACCESS_DENIED');
+    }
+    if (!hasWebAppData(message)) {
+      throw new Error('MINI_APP_DATA_MISSING');
+    }
+
+    var raw = message.web_app_data.data;
+    var byteLength = Utilities.newBlob(raw).getBytes().length;
+    if (byteLength > 4096) {
+      throw new Error('MINI_APP_DATA_TOO_LARGE');
+    }
+
+    var data;
+    try {
+      data = JSON.parse(raw);
+    } catch (ignored) {
+      throw new Error('MINI_APP_INVALID_JSON');
+    }
+
+    if (!data || Array.isArray(data) || typeof data !== 'object' || data.version !== 1) {
+      throw new Error('MINI_APP_INVALID_VERSION');
+    }
+
+    if (data.type === 'command') {
+      if (typeof data.action !== 'string' || !hasOwn(COMMANDS, data.action)) {
+        throw new Error('MINI_APP_COMMAND_REJECTED');
+      }
+      return {
+        type: 'command',
+        source: 'miniapp',
+        command: COMMANDS[data.action],
+        action: data.action,
+        requiresAI: false
+      };
+    }
+
+    if (data.type === 'prompt') {
+      if (ROLES.indexOf(data.role) < 0) {
+        throw new Error('MINI_APP_ROLE_REJECTED');
+      }
+      if (typeof data.text !== 'string') {
+        throw new Error('MINI_APP_TEXT_INVALID');
+      }
+      var text = data.text.trim();
+      if (text.length < 1 || text.length > 1500 || /\u0000/.test(text)) {
+        throw new Error('MINI_APP_TEXT_INVALID');
+      }
+      var subject = '';
+      if (data.role === 'study') {
+        if (typeof data.subject !== 'string' || SUBJECTS.indexOf(data.subject) < 0) {
+          throw new Error('MINI_APP_SUBJECT_REJECTED');
+        }
+        subject = data.subject;
+      }
+      return {
+        type: 'prompt',
+        source: 'miniapp',
+        role: data.role,
+        subject: subject,
+        text: text,
+        newConversation: data.role === 'study' || data.role === 'code',
+        requiresBudgetCheck: true,
+        requiresServerConfirmation: true
+      };
+    }
+
+    throw new Error('MINI_APP_TYPE_REJECTED');
+  }
+
+  /**
+   * Создаёт одноразовую серверную задачу с подтверждением в Telegram.
+   * Клиентское окно confirm() в Mini App НЕ считается разрешением на платную генерацию.
+   */
+  function storePendingTask(request) {
+    var token = Utilities.getUuid().slice(0, 12);
+    var category = request.role === 'assistant' ? 'chat' : request.role;
+    var provider = AIHubConfig.provider();
+    var model = provider === 'arena'
+      ? (AIHubArena.modelFor(category) || 'не выбрана')
+      : AIHubGigaChat.model();
+    var promptText = (request.role === 'study' && request.subject)
+      ? ('[' + request.subject + '] ' + request.text)
+      : request.text;
+
+    var estCostText = 'Не применимо (GigaChat)';
+    if (provider === 'arena') {
+      var inputEst = AIHubStats.estimateTokens(promptText);
+      var outEst = AIHubConfig.outputLimit(category);
+      var estNano = HubFinancePricing.estimateNano('arena', model, inputEst, outEst);
+      if (estNano !== null) {
+        estCostText = 'до ~' + HubFinanceConfig.formatMoneyNano(estNano, HubFinanceConfig.get('ARENA_CURRENCY') || 'USD');
+      } else if (HubFinanceConfig.bool('BLOCK_UNKNOWN_PRICING')) {
+        estCostText = 'тариф неизвестен (будет заблокировано защитой BLOCK_UNKNOWN_PRICING)';
+      } else {
+        estCostText = 'стоимость неизвестна';
+      }
+    }
+
+    var record = {
+      token: token,
+      category: category,
+      role: request.role,
+      subject: request.subject || '',
+      text: promptText,
+      rawText: request.text,
+      newConversation: Boolean(request.newConversation),
+      provider: provider,
+      model: model,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + AIHUB_APP.TIMING.PENDING_TTL_MS
+    };
+
+    cache().put(PENDING_PREFIX + token, JSON.stringify(record), Math.floor(AIHUB_APP.TIMING.PENDING_TTL_MS / 1000));
+
+    var roleTitle = request.role === 'code'
+      ? '💻 Новая задача программирования'
+      : (request.role === 'study' ? '📚 Новое задание по учёбе' : '✨ Новый запрос ассистенту');
+
+    var preview = [
+      roleTitle,
+      '',
+      (request.subject ? ('Предмет: ' + request.subject + '\n') : '') +
+        'Задача: ' + request.text.slice(0, 400) + (request.text.length > 400 ? '…' : ''),
+      '',
+      'Провайдер: ' + AIHubConfig.providerLabel(provider),
+      'Модель: ' + model,
+      'Оценка макс. стоимости: ' + estCostText,
+      '',
+      'Подтвердите запуск на сервере (действует 10 мин.):'
+    ].join('\n');
+
+    return {
+      ok: true,
+      token: token,
+      record: record,
+      previewText: preview,
+      markup: {
+        inline_keyboard: [[
+          { text: '✅ Выполнить', callback_data: 'ma_ok:' + token },
+          { text: '❌ Отменить', callback_data: 'ma_no:' + token }
+        ]]
+      }
+    };
+  }
+
+  function consumePendingTask(token) {
+    var key = PENDING_PREFIX + String(token || '');
+    var raw = cache().get(key);
+    if (!raw) return { ok: false, error: '⌛ Задача истекла или уже была обработана.' };
+    if (AIHubSecurity.hasProcessedCallback('ma_' + token)) {
+      return { ok: false, error: '⚠️ Эта задача уже была выполнена.' };
+    }
+    cache().remove(key);
+    AIHubSecurity.markCallbackProcessed('ma_' + token);
+    try {
+      var rec = JSON.parse(raw);
+      if (!rec || Date.now() > rec.expiresAt) {
+        return { ok: false, error: '⌛ Срок подтверждения задачи истёк.' };
+      }
+      return { ok: true, record: rec };
+    } catch (e) {
+      return { ok: false, error: '⚠️ Некорректные данные ожидающей задачи.' };
+    }
+  }
+
+  function handle(message, handlers) {
+    if (!hasWebAppData(message)) {
+      return false;
+    }
+    if (!isOwner(message)) {
+      return true;
+    }
+
+    var request;
+    try {
+      request = parse(message);
+    } catch (error) {
+      var code = AIHubSecurity.sanitizeError(error);
+      var msg = code === 'MINI_APP_DATA_TOO_LARGE'
+        ? '⚠️ Данные приложения превышают лимит 4096 байт.'
+        : (code === 'MINI_APP_DISABLED'
+          ? '⚠️ Mini App сейчас отключено в настройках (/app_status).'
+          : '⚠️ Не удалось обработать данные приложения (' + code + ').');
+      handlers.reply(msg);
+      return true;
+    }
+
+    if (request.type === 'command') {
+      handlers.localCommand(request);
+      return true;
+    }
+    if (request.type === 'prompt') {
+      handlers.preparePrompt(request);
+      return true;
+    }
+    return true;
+  }
+
+  function formatStatus() {
+    var s = statusInfo();
+    return [
+      '📱 Статус Telegram Mini App',
+      '',
+      'Состояние: ' + (s.enabled ? '🟢 включено' : '⚪ отключено'),
+      'Режим: ' + s.mode,
+      'URL указан: ' + (s.urlConfigured ? 'да' : 'нет'),
+      'HTTPS валиден: ' + (s.urlValidHttps ? 'да' : 'нет'),
+      'URL подтверждён владельцем: ' + (s.urlApproved ? 'да' : 'нет'),
+      '',
+      'Команды: /app · /app_status · /app_help'
+    ].join('\n');
+  }
+
+  function formatHelp() {
+    return [
+      '📱 AI Hub Mini App (v2.0)',
+      '',
+      '• /app — показать клавиатуру с кнопкой «🚀 Открыть AI Hub».',
+      '• /app_status — проверить состояние, режим и одобрение URL.',
+      '• Режим keyboard использует Telegram.WebApp.sendData() — открывать нужно именно через кнопку нижней клавиатуры.',
+      '• Любая генерация из приложения требует серверного подтверждения в чате Telegram.',
+      '• Чтобы вернуть обычную клавиатуру, отключите MINI_APP_ENABLED в панели Dashboard.'
+    ].join('\n');
+  }
+
+  return {
+    COMMANDS: COMMANDS,
+    ROLES: ROLES,
+    SUBJECTS: SUBJECTS,
+    enabled: enabled,
+    mode: mode,
+    isValidHttpsUrl: isValidHttpsUrl,
+    getUrl: getUrl,
+    statusInfo: statusInfo,
+    isOwner: isOwner,
+    keyboardButton: keyboardButton,
+    keyboard: keyboard,
+    hasWebAppData: hasWebAppData,
+    parse: parse,
+    storePendingTask: storePendingTask,
+    consumePendingTask: consumePendingTask,
+    handle: handle,
+    formatStatus: formatStatus,
+    formatHelp: formatHelp
+  };
+})();

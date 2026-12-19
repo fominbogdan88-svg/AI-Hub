@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d14">
+  <title>AI Hub</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/components.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<main class="app">
+  <header class="header">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <path d="M12 2 20 12 12 22 4 12Z"/>
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">AI Hub</div>
+        <div class="brand-sub">Личный ассистент</div>
+      </div>
+    </div>
+    <button class="icon-btn" type="button" data-page="settings" aria-label="Настройки">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>
+      </svg>
+    </button>
+  </header>
+
+  <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
+
+  <!-- 1. ГЛАВНАЯ -->
+  <section class="page active" id="home">
+    <h1 id="greeting">Добро пожаловать!</h1>
+    <p class="muted">Твой персональный AI-ассистент</p>
+
+    <div class="hero">
+      <div class="hero-kicker">Финансы и нейросети</div>
+      <div class="hero-title">Мой баланс</div>
+      <div class="hero-sub">Сводка по Arena и GigaChat без траты токенов</div>
+      <button class="hero-btn" type="button" data-action="balance">Получить баланс →</button>
+    </div>
+
+    <h2>Быстрые действия</h2>
+    <div class="grid">
+      <button class="tile" type="button" data-page="calendar">
+        <span class="tile-icon blue">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="4"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </span>
+        <span class="tile-title">Расписание</span>
+        <span class="tile-sub">Занятия и окна</span>
+      </button>
+      <button class="tile" type="button" data-page="study">
+        <span class="tile-icon green">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </span>
+        <span class="tile-title">Учёба</span>
+        <span class="tile-sub">Домашка и ЕГЭ</span>
+      </button>
+      <button class="tile" type="button" data-page="code">
+        <span class="tile-icon violet">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>
+        </span>
+        <span class="tile-title">Код</span>
+        <span class="tile-sub">Новые задачи</span>
+      </button>
+      <button class="tile" type="button" data-page="finance">
+        <span class="tile-icon orange">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><circle cx="12" cy="12" r="2.5"/></svg>
+        </span>
+        <span class="tile-title">Финансы</span>
+        <span class="tile-sub">Расходы и лимиты</span>
+      </button>
+      <button class="tile" type="button" data-page="ai">
+        <span class="tile-icon pink">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/></svg>
+        </span>
+        <span class="tile-title">Нейросети</span>
+        <span class="tile-sub">Диагностика и чат</span>
+      </button>
+      <button class="tile" type="button" data-page="stats">
+        <span class="tile-icon blue">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        </span>
+        <span class="tile-title">Статистика</span>
+        <span class="tile-sub">Токены и скорость</span>
+      </button>
+    </div>
+
+    <h2>Мой день</h2>
+    <div class="card" id="home-actions"></div>
+  </section>
+
+  <!-- 2. РАСПИСАНИЕ -->
+  <section class="page" id="calendar">
+    <h1>Расписание</h1>
+    <p class="muted">Google Calendar · Asia/Krasnoyarsk (0 токенов)</p>
+    <div class="card card-pad" id="calendar-live" style="display:none"></div>
+    <div class="card" id="calendar-actions"></div>
+    <div class="notice">Изменение событий выполняется только после повторной проверки и подтверждения в Telegram. Тренировки и подготовка ко сну защищены.</div>
+  </section>
+
+  <!-- 3. НЕЙРОСЕТИ -->
+  <section class="page" id="ai">
+    <h1>Нейросети</h1>
+    <p class="muted">Диагностика и быстрый запрос ассистенту</p>
+    <div class="card" id="ai-actions"></div>
+    <h2>Личный ассистент</h2>
+    <div class="card card-pad">
+      <textarea id="assistant-input" maxlength="1500" placeholder="Напиши вопрос..."></textarea>
+      <div class="counter" id="assistant-counter">0 / 1500</div>
+      <button class="primary" type="button" data-prompt="assistant">Отправить запрос →</button>
+    </div>
+    <div class="notice">Каждая генерация требует серверного подтверждения в Telegram. Автоматического переключения на платный API нет.</div>
+  </section>
+
+  <!-- 4. ФИНАНСЫ -->
+  <section class="page" id="finance">
+    <h1>Финансы</h1>
+    <p class="muted">Контроль расходов и двух кошельков Arena</p>
+    <div class="hero">
+      <div class="hero-kicker">Arena API &amp; GigaChat</div>
+      <div class="hero-title">Проверить баланс</div>
+      <div class="hero-sub">Точная сводка придёт в чат Telegram</div>
+      <button class="hero-btn" type="button" data-action="balance">Обновить →</button>
+    </div>
+    <div class="card card-pad">
+      <div class="wallet-row">
+        <div>
+          <div class="row-title">Arena Auto only</div>
+          <div class="muted">Автоматический выбор модели</div>
+        </div>
+        <div class="wallet-val" id="wallet-auto-val">В отчёте</div>
+      </div>
+      <div class="wallet-row">
+        <div>
+          <div class="row-title">All models</div>
+          <div class="muted">Универсальный баланс</div>
+        </div>
+        <div class="wallet-val" id="wallet-all-val">В отчёте</div>
+      </div>
+    </div>
+    <h2>Управление финансами</h2>
+    <div class="card" id="finance-actions"></div>
+    <div class="notice">В публичном интерфейсе нет сохранённых сумм. Баланс Arena может быть расчётным — дата синхронизации указывается в отчёте бота.</div>
+  </section>
+
+  <!-- 5. УЧЁБА -->
+  <section class="page" id="study">
+    <h1>Учёба</h1>
+    <p class="muted">Подготовка к ЕГЭ и домашние задания</p>
+    <h2>Предметы</h2>
+    <div class="grid">
+      <button class="tile" type="button" data-subject="Биология"><span class="tile-icon green">🧬</span><span class="tile-title">Биология</span><span class="tile-sub">Задания и теория</span></button>
+      <button class="tile" type="button" data-subject="Химия"><span class="tile-icon violet">🧪</span><span class="tile-title">Химия</span><span class="tile-sub">Реакции и задачи</span></button>
+      <button class="tile" type="button" data-subject="Русский язык"><span class="tile-icon blue">📖</span><span class="tile-title">Русский язык</span><span class="tile-sub">Правила и сочинения</span></button>
+      <button class="tile" type="button" data-subject="Другой предмет"><span class="tile-icon orange">🎓</span><span class="tile-title">Другой предмет</span><span class="tile-sub">Любая задача</span></button>
+    </div>
+    <h2 id="study-title">Новое задание</h2>
+    <div class="card card-pad">
+      <textarea id="study-input" maxlength="1500" placeholder="Вставь задание или тему..."></textarea>
+      <div class="counter" id="study-counter">0 / 1500</div>
+      <button class="primary" type="button" data-prompt="study">Отправить репетитору →</button>
+    </div>
+  </section>
+
+  <!-- 6. ПРОГРАММИРОВАНИЕ -->
+  <section class="page" id="code">
+    <h1>Программирование</h1>
+    <p class="muted">Независимая задача для агента кода</p>
+    <div class="card card-pad">
+      <span class="tag">Новая задача</span>
+      <h2>Что разработать?</h2>
+      <textarea id="code-input" maxlength="1500" placeholder="Опиши задачу, функцию или ошибку..."></textarea>
+      <div class="counter" id="code-counter">0 / 1500</div>
+      <button class="primary" type="button" data-prompt="code">Создать задачу →</button>
+    </div>
+    <div class="notice">Код не выполняется автоматически. Запуск генерации требует подтверждения в Telegram.</div>
+  </section>
+
+  <!-- 7. СТАТИСТИКА -->
+  <section class="page" id="stats">
+    <h1>Статистика</h1>
+    <p class="muted">Использование токенов и скорость</p>
+    <div class="card" id="stats-actions"></div>
+  </section>
+
+  <!-- 8. НАСТРОЙКИ -->
+  <section class="page" id="settings">
+    <h1>Настройки</h1>
+    <p class="muted">Оформление и управление AI Hub</p>
+    <div class="card">
+      <button class="row" type="button" id="theme-button">
+        <span class="row-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </span>
+        <span class="row-body">
+          <div class="row-title">Оформление</div>
+          <div class="row-sub">Светлая или тёмная тема</div>
+        </span>
+        <span class="arrow">›</span>
+      </button>
+    </div>
+    <div class="card" id="settings-actions"></div>
+    <div class="notice">API-ключи, ID владельца и данные таблицы никогда не хранятся в Mini App.</div>
+    <div class="footer">AI Hub Mini App · v2.0.0</div>
+  </section>
+
+  <div class="notice" id="mode-notice"></div>
+</main>
+
+<nav class="nav" aria-label="Навигация">
+  <button class="nav-item active" type="button" data-page="home">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    Главная
+  </button>
+  <button class="nav-item" type="button" data-page="calendar">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="4"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+    План
+  </button>
+  <button class="nav-item" type="button" data-page="ai">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/></svg>
+    AI
+  </button>
+  <button class="nav-item" type="button" data-page="finance">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><circle cx="12" cy="12" r="2.2"/></svg>
+    Финансы
+  </button>
+  <button class="nav-item" type="button" data-page="settings">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+    Ещё
+  </button>
+</nav>
+
+<script src="js/telegram.js"></script>
+<script src="js/api.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/finance.js"></script>
+<script src="js/agents.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

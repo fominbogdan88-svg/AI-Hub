@@ -35,10 +35,60 @@ const AIHubMain = {
       return;
     }
 
-    if (!message || !message.text) return;
+    if (!message) return;
     if (!AIHubSecurity.isOwnerMessage(message)) return;
 
+    // Приоритет Mini App web_app_data: обрабатывается ДО проверки message.text!
+    if (typeof AIHubMiniApp !== "undefined" && AIHubMiniApp.hasWebAppData(message)) {
+      const startedMa = Date.now();
+      AIHubMiniApp.handle(message, {
+        reply: (txt) => AIHubTelegram.send(txt),
+        localCommand: (req) => this.handleLocalMiniAppCommand(req.command, startedMa, message.date),
+        preparePrompt: (req) => {
+          const pending = AIHubMiniApp.storePendingTask(req);
+          AIHubTelegram.send(pending.previewText, pending.markup);
+        }
+      });
+      return;
+    }
+
+    if (!message.text) return;
     this.handleMessage(message);
+  },
+
+  handleLocalMiniAppCommand(command, startedAt, msgDateSec) {
+    AIHubStats.incLocal();
+    const start = startedAt || Date.now();
+    let handled = true;
+    const cmd = String(command || "").trim();
+
+    if (cmd === "/today") AIHubTelegram.send(AIHubCalendar.formatDaySchedule(0), AIHubKeyboard.calendarQuick());
+    else if (cmd === "/tomorrow") AIHubTelegram.send(AIHubCalendar.formatDaySchedule(1), AIHubKeyboard.calendarQuick());
+    else if (cmd === "/week") AIHubTelegram.send(AIHubCalendar.formatWeekSchedule(), AIHubKeyboard.calendarQuick());
+    else if (cmd === "/next") AIHubTelegram.send(AIHubCalendar.formatNextEvent());
+    else if (cmd === "/free") AIHubTelegram.send(AIHubCalendar.formatFreeSlots(0));
+    else if (cmd === "/homework") AIHubTelegram.send(AIHubCalendar.formatHomework());
+    else if (cmd === "/conflicts") AIHubTelegram.send(AIHubCalendar.formatConflicts());
+    else if (cmd === "/stats") AIHubTelegram.send(AIHubStats.formatTelegram());
+    else if (cmd === "/help") AIHubTelegram.send(AIHubMiniApp.formatHelp(), AIHubKeyboard.main());
+    else {
+      const fin = HubFinanceLocalEngine.handle(cmd, { fromTelegram: true });
+      if (fin && fin.handled) {
+        AIHubTelegram.send(fin.text, fin.markup || HubFinanceKeyboard.main());
+      } else {
+        handled = false;
+        AIHubTelegram.send("⚠️ Локальная команда «" + cmd + "» не поддерживается.");
+      }
+    }
+
+    AIHubPerf.record({
+      telegramMessageTime: msgDateSec ? msgDateSec * 1000 : 0,
+      processingStartedAt: start,
+      command: "ma:" + cmd,
+      provider: "local",
+      totalMs: Date.now() - start,
+      error: !handled
+    });
   },
 
   formatSettings() {
@@ -88,6 +138,24 @@ const AIHubMain = {
   handleCallback(data) {
     const parts = String(data || "").split(":");
     const kind = parts[0];
+
+    if (kind === "ma_ok" || kind === "ma_no") {
+      const consumed = AIHubMiniApp.consumePendingTask(parts[1]);
+      if (!consumed.ok) {
+        AIHubTelegram.send(consumed.error);
+        return;
+      }
+      if (kind === "ma_no") {
+        AIHubTelegram.send("❌ Задача из Mini App отменена.");
+        return;
+      }
+      const rec = consumed.record;
+      // Создаём независимую сессию для study / code, проходим стандартный бюджетный контроль
+      this.runAiRequest(rec.category, rec.text, {
+        forceNew: Boolean(rec.newConversation)
+      });
+      return;
+    }
 
     if (kind === "fin") {
       const action = HubFinanceKeyboard.resolveCallback(data);
@@ -420,7 +488,8 @@ const AIHubMain = {
         "/balance · /expenses · /forecast · /lastcost — финансы (0 токенов)\n" +
         "/arena_balance · /giga_balance · /limits · /pricing\n" +
         "/check_giga · /check_arena · /diagnostics · /speed\n" +
-        "/today · /tomorrow · /week — расписание\n" +
+        "/app · /app_status · /app_help — Telegram Mini App\n" +
+        "/today · /tomorrow · /week · /homework · /conflicts — расписание\n" +
         "/next · /free · /load — анализ дня и недели\n" +
         "/move завтра 3 19:00 — безопасный перенос\n" +
         "/giga · /arena — переключение провайдера\n" +
@@ -482,6 +551,43 @@ const AIHubMain = {
       return;
     }
 
+    if (text === "/app" || text === "/miniapp") {
+      if (!AIHubMiniApp.enabled()) {
+        AIHubTelegram.send(
+          "📱 Telegram Mini App сейчас отключено.\n\n" +
+          "Чтобы включить:\n" +
+          "1. Разместите интерфейс на HTTPS-хостинге.\n" +
+          "2. В панели Dashboard → «📱 Mini App» укажите и подтвердите точный HTTPS URL и включите приложение."
+        );
+        return;
+      }
+      try {
+        AIHubTelegram.send("🚀 Нажмите кнопку «Открыть AI Hub» на клавиатуре внизу:", AIHubMiniApp.keyboard());
+      } catch (e) {
+        AIHubTelegram.send("⚠️ Mini App не готово: " + AIHubSecurity.sanitizeError(e) + "\nПроверьте /app_status.");
+      }
+      return;
+    }
+    if (text === "/app_status") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubMiniApp.formatStatus());
+      return;
+    }
+    if (text === "/app_help") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubMiniApp.formatHelp());
+      return;
+    }
+    if (text === "/homework") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCalendar.formatHomework());
+      return;
+    }
+    if (text === "/conflicts") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCalendar.formatConflicts());
+      return;
+    }
     if (text === "/today" || text === "📆 Сегодня") {
       AIHubStats.incLocal();
       AIHubTelegram.send(AIHubCalendar.formatDaySchedule(0), AIHubKeyboard.calendarQuick());

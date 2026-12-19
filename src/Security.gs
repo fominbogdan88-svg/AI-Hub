@@ -77,7 +77,7 @@ const AIHubSecurity = {
   sanitizeError(error) {
     if (!error) return "UNKNOWN_ERROR";
     const msg = typeof error === "string" ? error : (error.message || error.name || "ERROR");
-    const known = /^(GIGA|ARENA|TG|CALENDAR|STORAGE|SETUP|FINANCE|GAS|SPREADSHEET|INVALID|TRANSACTION)_[A-Z0-9_]+$/;
+    const known = /^(GIGA|ARENA|TG|CALENDAR|STORAGE|SETUP|FINANCE|GAS|SPREADSHEET|INVALID|TRANSACTION|MINI_APP)_[A-Z0-9_]+$/;
     if (known.test(msg)) return msg;
     const cleaned = this.redact(msg).slice(0, 160);
     return cleaned || (error.name || "ERROR");

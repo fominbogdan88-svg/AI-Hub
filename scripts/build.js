@@ -40,7 +40,8 @@ const MODULE_ORDER = [
   'Tasks.gs',
   'Dashboard.gs',
   'Installer.gs',
-  'Main.gs'
+  'Main.gs',
+  'MiniApp.gs'
 ];
 
 function readVersion() {

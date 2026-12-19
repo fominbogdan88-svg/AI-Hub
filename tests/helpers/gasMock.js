@@ -390,7 +390,8 @@ function createGasContext(options) {
     'AIHubKeyboard, HubFinanceKeyboard, AIHubTelegram, HubGigaConnection, HubProviderDiagnostics, ' +
     'HubFinancePricing, HubFinanceLedger, AIHubGigaChat, AIHubArena, HubFinanceLocalEngine, ' +
     'AIHubCalendar, AIHubCalendarPlanner, AIHubRouter, AIHubAgents, AIHubTasks, AIHubDashboard, ' +
-    'AIHubInstaller, AIHubMain, diagnoseGigaChat, diagnoseArena, diagnoseAllProviders, ' +
+    'AIHubInstaller, AIHubMain, AIHubMiniApp, dash_saveMiniAppSettings, dash_disableMiniApp, dash_syncArenaWallet, ' +
+    'diagnoseGigaChat, diagnoseArena, diagnoseAllProviders, ' +
     'initializeFinanceEngine, openFinanceDashboard, openFinanceDiagnostics })',
     ctx
   );

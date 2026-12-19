@@ -637,12 +637,78 @@ var HubFinanceLedger = (function () {
     return result;
   }
 
+  function setWalletBalance(wallet, amount, currency, note) {
+    if (['auto', 'all'].indexOf(wallet) < 0) {
+      throw new Error('INVALID_WALLET');
+    }
+    if (amount === null || amount === undefined || String(amount).trim() === '') {
+      throw new Error('INVALID_BALANCE');
+    }
+    var num = Number(String(amount).replace(',', '.'));
+    if (!Number.isFinite(num) || num < 0) {
+      throw new Error('INVALID_BALANCE');
+    }
+    var cleanCur = String(currency || 'USD').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'USD';
+    var rec = {
+      wallet: wallet,
+      amountNano: CFG.toNano(String(amount).replace(',', '.')),
+      currency: cleanCur,
+      syncedAt: new Date().toISOString(),
+      source: 'manual_confirmed',
+      note: String(note || '').trim().slice(0, 120)
+    };
+    CFG.properties().setProperty('HUB_ARENA_WALLET_' + wallet.toUpperCase(), JSON.stringify(rec));
+    invalidateSummary('arena');
+    return {
+      ok: true,
+      wallet: wallet,
+      amount: CFG.fromNano(rec.amountNano),
+      currency: cleanCur,
+      syncedAt: rec.syncedAt
+    };
+  }
+
+  function walletsSummary() {
+    function readWallet(w) {
+      var raw = CFG.properties().getProperty('HUB_ARENA_WALLET_' + w.toUpperCase());
+      if (!raw) return null;
+      try {
+        var r = JSON.parse(raw);
+        return {
+          wallet: w,
+          amountNano: Number(r.amountNano),
+          amount: CFG.fromNano(r.amountNano),
+          currency: r.currency || 'USD',
+          syncedAt: r.syncedAt || null,
+          source: r.source || 'manual_confirmed'
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+    var autoW = readWallet('auto');
+    var allW = readWallet('all');
+    var sameCur = autoW && allW && autoW.currency === allW.currency;
+    var totalNano = (autoW || allW)
+      ? ((autoW ? autoW.amountNano : 0) + (allW && (!autoW || sameCur) ? allW.amountNano : 0))
+      : null;
+    return {
+      auto: autoW,
+      all: allW,
+      totalNano: totalNano,
+      total: totalNano !== null ? CFG.fromNano(totalNano) : null,
+      currency: (autoW && autoW.currency) || (allW && allW.currency) || (CFG.get('ARENA_CURRENCY') || 'USD')
+    };
+  }
+
   return {
     SHEET: SHEET,
     HEADERS: HEADERS,
     initialize: initialize,
     recordRequest: recordRequest,
     setBalance: setBalance,
+    setWalletBalance: setWalletBalance,
+    walletsSummary: walletsSummary,
     reserveBudget: reserveBudget,
     releaseReservation: releaseReservation,
     summary: summary,

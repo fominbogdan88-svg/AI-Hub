@@ -414,5 +414,72 @@ const AIHubCalendar = {
     }
     out += "\nИтого за неделю: " + totalHours.toFixed(1) + " ч.";
     return out;
+  },
+
+  /**
+   * Поиск домашних заданий, тестов и контрольных на ближайшие 7 дней (0 токенов).
+   */
+  formatHomework(now) {
+    if (!this.selectedCalendars().length) {
+      return "📚 Домашние задания и проверки\n\n⚠️ Календари ещё не подключены. Выберите календари в панели управления.";
+    }
+    const kw = /(домашк|дз\b|hw\b|тест|контрольн|зачет|зачёт|проверочн|сочинен|эссе|вариант)/i;
+    const cur = now || new Date();
+    const end = new Date(cur.getTime() + 7 * 86400000);
+    const items = this.eventsBetween(cur, end).filter(e => kw.test(String(e.title || "")));
+    let out = "📚 Домашние задания и проверки (7 дней)\n\n";
+    if (!items.length) {
+      return out + "На ближайшие 7 дней помеченных заданий не найдено.\n\n⚡ Использовано 0 токенов.";
+    }
+    items.forEach((item, idx) => {
+      const timeStr = item.allDay ? "Весь день" : (this.fmt(item.start) + "–" + this.fmt(item.end));
+      out += (idx + 1) + ". " + this.icon(item.calendarName) + " " + item.title + "\n" +
+        "   📅 " + this.fmt(item.start, "dd.MM") + " · 🕐 " + timeStr + " · 📂 " + item.calendarName + "\n";
+    });
+    out += "\n⚡ Использовано 0 токенов.";
+    return out;
+  },
+
+  /**
+   * Поиск пересечений (конфликтов) событий по всем выбранным календарям на 7 дней (0 токенов).
+   */
+  formatConflicts(now) {
+    if (!this.selectedCalendars().length) {
+      return "⚠️ Проверка пересечений\n\nКалендари ещё не подключены. Выберите календари в панели управления.";
+    }
+    const conflicts = [];
+    for (let i = 0; i < 7; i++) {
+      const d = this.eventsForDay(i, now);
+      const timed = d.events
+        .filter(e => !e.allDay && e.end.getTime() > e.start.getTime())
+        .sort((a, b) => a.start.getTime() - b.start.getTime());
+      for (let a = 0; a < timed.length; a++) {
+        for (let b = a + 1; b < timed.length; b++) {
+          if (timed[b].start.getTime() < timed[a].end.getTime()) {
+            conflicts.push({
+              date: this.fmt(d.range.start, "dd.MM.yyyy"),
+              first: timed[a],
+              second: timed[b]
+            });
+          } else {
+            break;
+          }
+        }
+      }
+    }
+    let out = "⚠️ Проверка пересечений (7 дней)\n\n";
+    if (!conflicts.length) {
+      return out + "✅ Пересечений между выбранными календарями не найдено.\n\n⚡ Использовано 0 токенов.";
+    }
+    conflicts.slice(0, 12).forEach((c, idx) => {
+      out += (idx + 1) + ". " + c.date + "\n" +
+        "   • " + this.fmt(c.first.start) + "–" + this.fmt(c.first.end) + " " + c.first.title + " (" + c.first.calendarName + ")\n" +
+        "   • " + this.fmt(c.second.start) + "–" + this.fmt(c.second.end) + " " + c.second.title + " (" + c.second.calendarName + ")\n";
+    });
+    if (conflicts.length > 12) {
+      out += "\n… и ещё " + (conflicts.length - 12) + " пересечений.";
+    }
+    out += "\n\n⚡ Использовано 0 токенов.";
+    return out;
   }
 };

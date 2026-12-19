@@ -1,3 +1,22 @@
+# ◈ AI Hub v2.0.0 — Telegram Mini App
+
+Персональный Telegram-ассистент на базе **Google Apps Script (V8)** с **Telegram Mini App** (`keyboard`/`sendData` без сервера и опциональный Live Backend `cloud/miniapp/`), **Finance Engine**, диагностикой **GigaChat API**, безопасной поддержкой **Arena API** и **Google Calendar**.
+
+## Артефакты сборки (`dist/`)
+- `dist/AI-Hub-Standalone.gs` — единый файл для вставки в Apps Script (26 модулей, встроенные `Setup.html` и `Dashboard.html`).
+- `dist/AI-Hub.gs` — объединённый серверный код (26 модулей).
+- `dist/AI-Hub-MiniApp.zip` — публичный статический интерфейс Telegram Mini App (`index.html` в корне, без секретов).
+- `dist/AI-Hub-MiniApp-Backend.zip` — опциональный Python backend (этап 2, с проверкой Telegram `initData`).
+
+## Документация v2.0.0
+- [Telegram Mini App](docs/MINIAPP.md)
+- [Бесплатный HTTPS-хостинг (Cloudflare Pages / Netlify)](docs/MINIAPP_HOSTING.md)
+- [Безопасность Mini App](docs/MINIAPP_SECURITY.md)
+- [Live Backend API](docs/MINIAPP_BACKEND.md)
+- [Обновление до v2.0.0 без потери настроек](docs/UPDATE.md)
+
+---
+
 # ◈ AI Hub v1.5.0
 
 Персональный Telegram-ассистент на базе **Google Apps Script (V8)** с **Finance Engine**, исправленным подключением и диагностикой **GigaChat API**, безопасной поддержкой **Arena API**, **Google Calendar** и локальной обработкой финансовых/диагностических команд (0 токенов LLM).

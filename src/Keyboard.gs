@@ -4,17 +4,25 @@
 
 const AIHubKeyboard = {
   main() {
+    const keyboard = [
+      ["🟢 GigaChat", "🔵 Arena API"],
+      ["🧠 Автоматический режим"],
+      ["📅 Расписание", "💻 Код"],
+      ["📚 Учёба", "💬 Общение"],
+      ["🤖 Мои агенты", "📂 Мои чаты"],
+      ["➕ Новый чат", "📊 Статистика"],
+      ["💰 Баланс", "📋 Задачи"],
+      ["⚙️ Настройки", "❌ Отмена"]
+    ];
+    if (typeof AIHubMiniApp !== "undefined" && AIHubMiniApp.enabled()) {
+      try {
+        keyboard.unshift([AIHubMiniApp.keyboardButton()]);
+      } catch (ignored) {
+        // Если URL не подтверждён или некорректен — сохраняем рабочую обычную клавиатуру
+      }
+    }
     return {
-      keyboard: [
-        ["🟢 GigaChat", "🔵 Arena API"],
-        ["🧠 Автоматический режим"],
-        ["📅 Расписание", "💻 Код"],
-        ["📚 Учёба", "💬 Общение"],
-        ["🤖 Мои агенты", "📂 Мои чаты"],
-        ["➕ Новый чат", "📊 Статистика"],
-        ["💰 Баланс", "📋 Задачи"],
-        ["⚙️ Настройки", "❌ Отмена"]
-      ],
+      keyboard: keyboard,
       resize_keyboard: true,
       is_persistent: true
     };

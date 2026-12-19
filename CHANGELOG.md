@@ -1,5 +1,16 @@
 # Журнал изменений (CHANGELOG)
 
+## [2.0.0] — 2026-12-19 — Telegram Mini App
+
+### Добавлено
+- **Apps Script (`src/MiniApp.gs`, 26 модулей):** обработка `web_app_data` в `Main.handleUpdate` (до `message.text`, после проверки владельца и личного чата), строгий allowlist команд/ролей/предметов, лимиты 4096 байт и 1500 символов, точное совпадение HTTPS `MINI_APP_URL === MINI_APP_APPROVED_URL`, одноразовое серверное подтверждение генерации (`ma_ok`/`ma_no`), команды `/app`, `/miniapp`, `/app_status`, `/app_help`.
+- **Календарь (`src/Calendar.gs`):** нуль-токен команды `/homework` (домашние задания, тесты и контрольные на 7 дней) и `/conflicts` (пересечения между выбранными календарями на 7 дней).
+- **Финансы (`src/FinanceLedger.gs`, `src/FinanceLocalEngine.gs`):** два отдельных кошелька Arena (`Arena Auto only` и `All models`) с ручной синхронизацией (без хардкода сумм) и раздельные локальные сводки `/usage_today`, `/usage_week`, `/usage_month`.
+- **Dashboard (`src/Dashboard.gs`, `src/Dashboard.html`):** четвёртая вкладка **📱 Mini App** (включение, режим `keyboard`/`backend`, подтверждение HTTPS URL, проверка доступности, отправка клавиатуры, отключение с возвратом обычной клавиатуры) и ручная синхронизация двух кошельков Arena.
+- **Публичный интерфейс (`miniapp/`):** модульный русский UI (тёмная/светлая темы, SVG-иконки, safe-area, BackButton, HapticFeedback, адаптация 320–430px и Desktop, без секретов и хардкода балансов). Упакован в `dist/AI-Hub-MiniApp.zip` (`index.html` в корне).
+- **Live Backend (`cloud/miniapp/`):** опциональный Python-модуль (этап 2) с проверкой Telegram `initData` HMAC-SHA256, фиксированными GET/POST `/api/*`, CORS allowlist, rate limiting, идемпотентностью и одноразовым подтверждением календаря. Упакован в `dist/AI-Hub-MiniApp-Backend.zip`.
+- **Документация и тесты:** `docs/MINIAPP.md`, `docs/MINIAPP_HOSTING.md`, `docs/MINIAPP_SECURITY.md`, `docs/MINIAPP_BACKEND.md`, обновлены `docs/UPDATE.md` и `README.md`; 42/42 JS-теста и 6/6 Python-тестов.
+
 ## [1.5.0] — 2026-12-19
 
 ### Добавлено
