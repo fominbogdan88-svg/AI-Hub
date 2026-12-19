@@ -1,0 +1,371 @@
+/**
+ * AI Hub — меню Google Таблицы и серверные API для Setup.html / Dashboard.html.
+ * БЕЗОПАСНОСТЬ: ни одна функция этого модуля НЕ возвращает сохранённые API-ключи
+ * или токены обратно в браузер!
+ */
+
+function onOpen() {
+  try {
+    if (typeof SpreadsheetApp === "undefined") return;
+    const ui = SpreadsheetApp.getUi();
+    if (!ui) return;
+    ui.createMenu("◈ AI Hub")
+      .addItem("Настроить приложение", "openSetup")
+      .addItem("Открыть панель управления", "openDashboard")
+      .addSeparator()
+      .addItem("Проверить подключения", "menuRunDiagnostics")
+      .addItem("Установить Telegram-бота", "install")
+      .addItem("Перезапустить", "restartBot")
+      .addItem("Остановить", "stopBot")
+      .addSeparator()
+      .addItem("Экспортировать настройки без секретов", "menuExportSettings")
+      .addItem("Сбросить настройки", "menuResetSettings")
+      .addToUi();
+  } catch (e) {
+    // В standalone-скрипте без привязанной таблицы getUi() недоступен
+  }
+}
+
+function openSetup() {
+  try {
+    const html = HtmlService.createHtmlOutputFromFile("Setup")
+      .setWidth(560)
+      .setHeight(720)
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+    SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Мастер настройки");
+  } catch (e) {
+    console.log("Для графического мастера добавьте Setup.html в проект Apps Script привязанной Google Таблицы.");
+  }
+}
+
+function openDashboard() {
+  try {
+    const html = HtmlService.createHtmlOutputFromFile("Dashboard")
+      .setWidth(880)
+      .setHeight(680)
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+    SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Панель управления");
+  } catch (e) {
+    console.log("Для панели управления добавьте Dashboard.html в проект Apps Script привязанной Google Таблицы.");
+  }
+}
+
+function menuRunDiagnostics() {
+  const report = AIHubDashboard.diagnostics();
+  const text = JSON.stringify(report, null, 2);
+  console.log(text);
+  try {
+    SpreadsheetApp.getUi().alert("Диагностика AI Hub", formatDiagnosticsText(report), SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (e) {
+    // ignore outside UI
+  }
+}
+
+function menuExportSettings() {
+  const json = JSON.stringify(AIHubConfig.exportSafe(), null, 2);
+  console.log(json);
+  try {
+    const ui = SpreadsheetApp.getUi();
+    ui.alert("Экспорт настроек (без секретов)", json.slice(0, 3500), ui.ButtonSet.OK);
+  } catch (e) {
+    // ignore outside UI
+  }
+}
+
+function menuResetSettings() {
+  try {
+    const ui = SpreadsheetApp.getUi();
+    const res = ui.alert(
+      "Сброс настроек AI Hub",
+      "Удалить все настройки, историю и ключи из Script Properties? Это действие необратимо.",
+      ui.ButtonSet.YES_NO
+    );
+    if (res !== ui.Button.YES) return;
+    stopBot();
+    AIHubConfig.resetAll(false);
+    ui.alert("Настройки AI Hub сброшены.");
+  } catch (e) {
+    console.log("Используйте AIHubConfig.resetAll() вручную для standalone-скрипта.");
+  }
+}
+
+function formatDiagnosticsText(d) {
+  return [
+    "Версия: " + d.version,
+    "Telegram: " + (d.telegram.ok ? ("OK @" + d.telegram.username) : ("Ошибка: " + d.telegram.error)),
+    "GigaChat: " + (d.gigachat.ok ? "OK" : d.gigachat.error),
+    "Arena API: " + d.arena.status,
+    "Календарей подключено: " + d.calendars.count,
+    "Calendar API v3: " + (d.calendars.advancedApi ? "включён" : "не включён (повторения защищены)"),
+    "Часовой пояс: " + d.timezone
+  ].join("\n");
+}
+
+const AIHubDashboard = {
+  /**
+   * Возвращает состояние для Setup.html / Dashboard.html БЕЗ секретов!
+   */
+  getState() {
+    const stats = AIHubStats.snapshot();
+    const calendars = AIHubCalendar.selectedCalendars();
+    const activeModel = AIHubConfig.provider() === "arena"
+      ? (AIHubArena.modelFor("chat") || AIHubArena.modelFor("code") || "не задана")
+      : AIHubGigaChat.model();
+
+    return {
+      version: AIHUB_APP.VERSION,
+      timezone: AIHubConfig.timezone(),
+      provider: AIHubConfig.provider(),
+      mode: AIHubConfig.mode(),
+      activeModel: activeModel,
+      autoRoute: AIHubConfig.autoRouteEnabled(),
+      economyMode: AIHubConfig.economyMode(),
+      calendarWrite: AIHubConfig.calendarWriteEnabled(),
+      confirmChanges: AIHubConfig.confirmChanges(),
+      historyEnabled: AIHubConfig.historyEnabled(),
+      dailyDigestEnabled: AIHubConfig.dailyDigestEnabled(),
+      dailyDigestHour: AIHubConfig.getNum("DAILY_DIGEST_HOUR", 8),
+      arenaEnabled: AIHubArena.isEnabled(),
+      arenaReady: AIHubArena.isReady(),
+      arenaUrl: AIHubConfig.get("ARENA_URL", AIHUB_APP.ARENA.DEFAULT_URL),
+      arenaCodeModel: AIHubConfig.get("ARENA_CODE_MODEL", AIHUB_APP.ARENA.SUGGESTED_CODE_MODEL),
+      arenaStudyModel: AIHubConfig.get("ARENA_STUDY_MODEL", AIHUB_APP.ARENA.SUGGESTED_STUDY_MODEL),
+      arenaChatModel: AIHubConfig.get("ARENA_CHAT_MODEL", AIHUB_APP.ARENA.SUGGESTED_CHAT_MODEL),
+      arenaDailyLimit: AIHubStats.dailyLimit("arena"),
+      arenaMonthlyLimit: AIHubStats.monthlyLimit("arena"),
+      arenaInputPricePer1M: AIHubConfig.get("ARENA_INPUT_PRICE_PER_1M", ""),
+      arenaOutputPricePer1M: AIHubConfig.get("ARENA_OUTPUT_PRICE_PER_1M", ""),
+      gigaBaseUrl: AIHubConfig.get("GIGA_BASE_URL", AIHUB_APP.GIGA.DEFAULT_BASE_URL),
+      gigaModel: AIHubGigaChat.model(),
+      gigaScope: AIHubGigaChat.scope(),
+      gigaDailyLimit: AIHubStats.dailyLimit("giga"),
+      gigaMonthlyLimit: AIHubStats.monthlyLimit("giga"),
+      secretsConfigured: {
+        botToken: AIHubConfig.hasSecret("BOT_TOKEN"),
+        gigaAuth: AIHubConfig.hasSecret("GIGA_AUTH"),
+        arenaKey: AIHubConfig.hasSecret("ARENA_KEY"),
+        ownerLinked: AIHubConfig.hasSecret("OWNER_ID")
+      },
+      calendars: calendars.map(c => ({ id: c.id, name: c.name })),
+      advancedCalendarApi: AIHubCalendar.hasAdvancedApi(),
+      sheetConnected: AIHubStorage.isSheetAvailable(),
+      stats: stats,
+      lastPollAt: AIHubConfig.get("LAST_POLL_AT", ""),
+      lastSyncAt: AIHubConfig.get("LAST_SYNC_AT", ""),
+      recentLogs: AIHubStorage.recentLogs(10),
+      queueCount: AIHubTasks.listQueue().filter(j => j.status === "queued").length,
+      triggersActive: AIHubInstaller.countTrigger("pollTelegram") > 0
+    };
+  },
+
+  diagnostics() {
+    const tg = AIHubConfig.hasSecret("BOT_TOKEN")
+      ? AIHubTelegram.testConnection()
+      : { ok: false, error: "BOT_TOKEN не указан" };
+
+    const giga = AIHubConfig.hasSecret("GIGA_AUTH")
+      ? AIHubGigaChat.testConnection()
+      : { ok: false, error: "GIGA_AUTH не указан (локальные функции работают)" };
+
+    let arena = { ok: false, status: "отключена" };
+    if (AIHubArena.isEnabled() && AIHubConfig.hasSecret("ARENA_KEY")) {
+      const check = AIHubArena.testConnection();
+      arena = { ok: check.ok, status: check.ok ? ("OK (" + check.models.length + " моделей)") : check.error };
+    } else if (AIHubArena.isEnabled()) {
+      arena = { ok: false, status: "включена, но ключ не указан" };
+    }
+
+    return {
+      version: AIHUB_APP.VERSION,
+      timezone: AIHubConfig.timezone(),
+      telegram: tg,
+      gigachat: giga,
+      arena: arena,
+      calendars: {
+        count: AIHubCalendar.selectedCalendars().length,
+        names: AIHubCalendar.selectedCalendars().map(c => c.name),
+        advancedApi: AIHubCalendar.hasAdvancedApi()
+      },
+      triggersActive: AIHubInstaller.countTrigger("pollTelegram") > 0,
+      checkedAt: new Date().toISOString()
+    };
+  },
+
+  /**
+   * Сохраняет настройки из Setup.html. Пустые поля секретов НЕ перезаписывают уже сохранённые.
+   */
+  saveSetup(payload) {
+    if (!payload || typeof payload !== "object") {
+      return { ok: false, error: "Некорректные данные формы." };
+    }
+
+    if (payload.timezone) {
+      if (!AIHubSecurity.isValidTimeZone(payload.timezone)) {
+        return { ok: false, error: "Некорректный часовой пояс." };
+      }
+      AIHubConfig.set("TIMEZONE", String(payload.timezone).trim());
+    }
+
+    if (payload.botToken && String(payload.botToken).trim()) {
+      const tok = String(payload.botToken).trim();
+      if (!AIHubSecurity.isValidBotTokenFormat(tok)) {
+        return { ok: false, error: "Неверный формат токена Telegram." };
+      }
+      AIHubConfig.set("BOT_TOKEN", tok);
+    }
+
+    if (payload.gigaAuth && String(payload.gigaAuth).trim()) {
+      const key = String(payload.gigaAuth).replace(/^Basic\s+/i, "").trim();
+      AIHubConfig.set("GIGA_AUTH", key);
+      AIHubGigaChat.clearTokenCache();
+    }
+
+    if (payload.gigaBaseUrl) {
+      const check = AIHubSecurity.validateGigaBaseUrl(payload.gigaBaseUrl);
+      if (!check.ok) return { ok: false, error: check.error };
+      AIHubConfig.set("GIGA_BASE_URL", check.url);
+    }
+
+    if (payload.gigaModel) {
+      AIHubConfig.set("GIGA_MODEL", String(payload.gigaModel).trim().slice(0, 80));
+    }
+
+    if (payload.gigaScope) {
+      AIHubConfig.set("GIGA_SCOPE", String(payload.gigaScope).trim());
+      AIHubGigaChat.clearTokenCache();
+    }
+
+    if (payload.arenaKey && String(payload.arenaKey).trim()) {
+      AIHubConfig.set("ARENA_KEY", String(payload.arenaKey).trim());
+      AIHubConfig.cache().remove(AIHubArena.MODELS_CACHE_KEY);
+    }
+
+    if (payload.arenaUrl) {
+      const aCheck = AIHubSecurity.validateArenaUrl(payload.arenaUrl);
+      if (!aCheck.ok) return { ok: false, error: aCheck.error };
+      AIHubConfig.set("ARENA_URL", aCheck.url);
+    }
+
+    const numFields = [
+      ["gigaDailyLimit", "GIGA_DAILY_LIMIT", 100, 10000000],
+      ["gigaMonthlyLimit", "GIGA_MONTHLY_LIMIT", 100, 100000000],
+      ["arenaDailyLimit", "ARENA_DAILY_LIMIT", 100, 10000000],
+      ["arenaMonthlyLimit", "ARENA_MONTHLY_LIMIT", 100, 100000000]
+    ];
+    numFields.forEach(f => {
+      if (payload[f[0]] !== undefined && payload[f[0]] !== "") {
+        const n = Number(payload[f[0]]);
+        if (Number.isFinite(n) && n >= f[2] && n <= f[3]) {
+          AIHubConfig.set(f[1], Math.floor(n));
+        }
+      }
+    });
+
+    if (payload.arenaCodeModel !== undefined) {
+      AIHubConfig.set("ARENA_CODE_MODEL", String(payload.arenaCodeModel).trim().slice(0, 100));
+    }
+    if (payload.arenaStudyModel !== undefined) {
+      AIHubConfig.set("ARENA_STUDY_MODEL", String(payload.arenaStudyModel).trim().slice(0, 100));
+    }
+    if (payload.arenaChatModel !== undefined) {
+      AIHubConfig.set("ARENA_CHAT_MODEL", String(payload.arenaChatModel).trim().slice(0, 100));
+    }
+
+    const boolFields = [
+      ["arenaEnabled", "ARENA_ENABLED"],
+      ["calendarWrite", "CALENDAR_WRITE"],
+      ["confirmChanges", "CONFIRM_CHANGES"],
+      ["historyEnabled", "HISTORY_ENABLED"],
+      ["autoRoute", "AUTO_ROUTE"],
+      ["economyMode", "ECONOMY_MODE"],
+      ["dailyDigestEnabled", "DAILY_DIGEST_ENABLED"]
+    ];
+    boolFields.forEach(f => {
+      if (typeof payload[f[0]] === "boolean") {
+        AIHubConfig.set(f[1], payload[f[0]]);
+      }
+    });
+
+    if (Array.isArray(payload.calendarIds) && payload.calendarIds.length) {
+      AIHubCalendar.saveSelectedCalendarsByIds(payload.calendarIds);
+    }
+
+    if (payload.arenaEnabled === false && AIHubConfig.provider() === "arena") {
+      AIHubConfig.set("PROVIDER", "giga");
+    }
+
+    AIHubStorage.logAction("setup_save", "Настройки сохранены через мастер.", "ok");
+    return { ok: true, state: this.getState() };
+  },
+
+  toggleSetting(key, value) {
+    const allowed = {
+      provider: () => {
+        if (value === "arena" && !AIHubArena.isReady()) {
+          return { ok: false, error: "Arena API ещё не настроена или отключена." };
+        }
+        AIHubConfig.set("PROVIDER", value === "arena" ? "arena" : "giga");
+        return { ok: true };
+      },
+      calendarWrite: () => {
+        AIHubConfig.set("CALENDAR_WRITE", Boolean(value));
+        return { ok: true };
+      },
+      autoRoute: () => {
+        AIHubConfig.set("AUTO_ROUTE", Boolean(value));
+        return { ok: true };
+      },
+      economyMode: () => {
+        AIHubConfig.set("ECONOMY_MODE", Boolean(value));
+        return { ok: true };
+      },
+      dailyDigestEnabled: () => {
+        AIHubConfig.set("DAILY_DIGEST_ENABLED", Boolean(value));
+        AIHubInstaller.syncTriggers();
+        return { ok: true };
+      },
+      historyEnabled: () => {
+        AIHubConfig.set("HISTORY_ENABLED", Boolean(value));
+        return { ok: true };
+      },
+      confirmChanges: () => {
+        // В текущей версии подтверждение изменений календаря всегда обязательно в целях безопасности
+        AIHubConfig.set("CONFIRM_CHANGES", true);
+        return { ok: true };
+      }
+    };
+    if (!allowed[key]) {
+      return { ok: false, error: "Недопустимый переключатель." };
+    }
+    const res = allowed[key]();
+    if (!res.ok) return res;
+    AIHubStorage.logAction("toggle", key + " -> " + String(value), "ok");
+    return { ok: true, state: this.getState() };
+  }
+};
+
+// Глобальные RPC-обёртки для google.script.run в Setup.html и Dashboard.html
+function setup_getState() { return AIHubDashboard.getState(); }
+function setup_testTelegram(token) { return AIHubTelegram.testConnection(token); }
+function setup_testGigaChat(authKey) { return AIHubGigaChat.testConnection(authKey); }
+function setup_testArena(apiKey, url) { return AIHubArena.testConnection(apiKey, url); }
+function setup_listCalendars() { return AIHubCalendar.listAvailableCalendars(); }
+function setup_saveAndInstall(payload) {
+  const saved = AIHubDashboard.saveSetup(payload);
+  if (!saved.ok) return saved;
+  try {
+    const inst = AIHubInstaller.install();
+    return { ok: true, install: inst, state: AIHubDashboard.getState() };
+  } catch (e) {
+    return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+  }
+}
+function setup_diagnostics() { return AIHubDashboard.diagnostics(); }
+function dash_getState() { return AIHubDashboard.getState(); }
+function dash_toggle(key, value) { return AIHubDashboard.toggleSetting(key, value); }
+function dash_diagnostics() { return AIHubDashboard.diagnostics(); }
+function dash_exportSafe() { return AIHubConfig.exportSafe(); }
+function dash_clearHistory() {
+  AIHubMemory.clearAll();
+  return { ok: true, state: AIHubDashboard.getState() };
+}
