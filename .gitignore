@@ -21,6 +21,8 @@ calendar-dump*.json
 
 # Local tooling / OS / editor
 node_modules/
+__pycache__/
+*.pyc
 npm-debug.log*
 .DS_Store
 Thumbs.db
