@@ -237,6 +237,15 @@
       color: var(--blue);
       user-select: all;
       font-size: 12px;
+      word-break: break-all;
+    }
+
+    .deep-link {
+      display: inline-block;
+      margin-bottom: 6px;
+      color: var(--green);
+      font-weight: 600;
+      text-decoration: underline;
     }
 
     @media (max-width: 480px) {
@@ -268,7 +277,9 @@
       <input type="password" id="botToken" placeholder="123456789:AA..." autocomplete="off">
       <div class="hint">Секрет хранится только в Script Properties и никогда не возвращается в браузер.</div>
       <button class="btn btn-secondary" type="button" id="btnTestTg">Проверить Telegram</button>
+      <button class="btn" type="button" id="btnBindTg">Привязать Telegram</button>
       <div class="status" id="tgStatus"></div>
+      <div class="result-code hidden" id="tgLinkBox"></div>
     </section>
 
     <!-- 02. Нейросети -->
@@ -281,14 +292,17 @@
       <label for="gigaAuth">GigaChat Authorization Key (без префикса Basic)</label>
       <input type="password" id="gigaAuth" placeholder="Опционально для запуска календаря" autocomplete="off">
 
+      <label for="gigaModel">Модель GigaChat</label>
+      <input type="text" id="gigaModel" value="GigaChat">
+
       <div class="row">
         <div>
-          <label for="gigaModel">Модель GigaChat</label>
-          <input type="text" id="gigaModel" value="GigaChat">
+          <label for="gigaDailyLimit">Дневной лимит токенов</label>
+          <input type="number" id="gigaDailyLimit" min="100" value="3000">
         </div>
         <div>
-          <label for="gigaDailyLimit">Дневной лимит токенов</label>
-          <input type="number" id="gigaDailyLimit" min="100" value="5000">
+          <label for="gigaMonthlyLimit">Месячный лимит токенов</label>
+          <input type="number" id="gigaMonthlyLimit" min="100" value="60000">
         </div>
       </div>
 
@@ -348,9 +362,11 @@
       </h2>
       <label for="timezone">Часовой пояс</label>
       <input type="text" id="timezone" value="Asia/Krasnoyarsk">
-      <button class="btn btn-secondary" type="button" id="btnLoadCal">Загрузить календари</button>
+      <button class="btn btn-secondary" type="button" id="btnConnectCal">Подключить Google Calendar</button>
+      <button class="btn" type="button" id="btnLoadCal">Загрузить календари</button>
+      <div class="status" id="calStatus"></div>
       <div class="cal-list" id="calList">
-        <div class="hint">Нажмите «Загрузить календари», чтобы выбрать нужные (Биология, Русский, Учёба, Химия).</div>
+        <div class="hint">Нажмите «Подключить Google Calendar» (автопоиск: Биология, Русский, Учёба, Химия) или «Загрузить календари» для ручного выбора.</div>
       </div>
     </section>
 
@@ -375,7 +391,7 @@
       </label>
     </section>
 
-    <button class="btn btn-primary" type="button" id="btnInstall">Установить AI Hub</button>
+    <button class="btn btn-primary" type="button" id="btnInstall">Установить приложение</button>
     <button class="btn" type="button" id="btnDiag">Запустить диагностику</button>
     <div class="status" id="mainStatus"></div>
     <div class="result-code hidden" id="linkBox"></div>
@@ -441,11 +457,73 @@
         if (count > 0) byId("dot3").classList.add("done");
       }
 
+      function renderLinkBox(targetId, info) {
+        var box = byId(targetId);
+        box.textContent = "";
+        if (!info || (!info.linkUrl && !info.deepLink && !info.linkCommand)) {
+          box.classList.add("hidden");
+          return;
+        }
+        var url = info.deepLink || info.linkUrl || "";
+        if (url && url.indexOf("https://t.me/") === 0) {
+          var a = document.createElement("a");
+          a.className = "deep-link";
+          a.href = url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = "Открыть бота и подтвердить привязку (Deep Link, 15 мин)";
+          box.appendChild(a);
+          box.appendChild(document.createElement("br"));
+          var urlLine = document.createElement("div");
+          urlLine.textContent = url;
+          box.appendChild(urlLine);
+        }
+        if (info.deepLinkCommand) {
+          var dlCmd = document.createElement("div");
+          dlCmd.className = "hint";
+          dlCmd.textContent = "Команда Deep Link: " + info.deepLinkCommand;
+          box.appendChild(dlCmd);
+        }
+        if (info.linkCommand) {
+          var fb = document.createElement("div");
+          fb.className = "hint";
+          fb.textContent = "Резервная команда (если Deep Link не открылся): " + info.linkCommand;
+          box.appendChild(fb);
+        }
+        if (targetId === "tgLinkBox") {
+          var checkBtn = document.createElement("button");
+          checkBtn.type = "button";
+          checkBtn.className = "btn";
+          checkBtn.textContent = "Проверить статус привязки";
+          checkBtn.addEventListener("click", function () {
+            checkBtn.disabled = true;
+            google.script.run
+              .withSuccessHandler(function (state) {
+                checkBtn.disabled = false;
+                applyState(state);
+                if (state && state.secretsConfigured && state.secretsConfigured.ownerLinked) {
+                  setStatus("tgStatus", "ok", "✅ Владелец успешно привязан! Доступ открыт только в личном чате.");
+                  box.classList.add("hidden");
+                } else {
+                  setStatus("tgStatus", "warn", "Пока не привязано. Откройте ссылку выше, нажмите Start и подождите до 1 минуты.");
+                }
+              })
+              .withFailureHandler(function () {
+                checkBtn.disabled = false;
+              })
+              .setup_getState();
+          });
+          box.appendChild(checkBtn);
+        }
+        box.classList.remove("hidden");
+      }
+
       function applyState(state) {
         if (!state) return;
         byId("timezone").value = state.timezone || "Asia/Krasnoyarsk";
         byId("gigaModel").value = state.gigaModel || "GigaChat";
-        byId("gigaDailyLimit").value = state.gigaDailyLimit || 5000;
+        byId("gigaDailyLimit").value = state.gigaDailyLimit || 3000;
+        byId("gigaMonthlyLimit").value = state.gigaMonthlyLimit || 60000;
         byId("gigaBaseUrl").value = state.gigaBaseUrl || "https://api.giga.chat";
         byId("arenaEnabled").checked = Boolean(state.arenaEnabled);
         byId("arenaFields").classList.toggle("hidden", !state.arenaEnabled);
@@ -454,13 +532,17 @@
         byId("arenaStudyModel").value = state.arenaStudyModel || "";
         byId("arenaChatModel").value = state.arenaChatModel || "";
         byId("arenaDailyLimit").value = state.arenaDailyLimit || 10000;
-        byId("confirmChanges").checked = Boolean(state.confirmChanges);
+        byId("confirmChanges").checked = true;
         byId("calendarWrite").checked = Boolean(state.calendarWrite);
         byId("historyEnabled").checked = Boolean(state.historyEnabled);
         byId("autoRoute").checked = Boolean(state.autoRoute);
 
         if (state.secretsConfigured && state.secretsConfigured.botToken) {
-          setBadge("tgBadge", "Сохранён", "ok");
+          if (state.secretsConfigured.ownerLinked) {
+            setBadge("tgBadge", state.botUsername ? ("Привязан · @" + state.botUsername) : "Привязан", "ok");
+          } else {
+            setBadge("tgBadge", state.botUsername ? ("@" + state.botUsername + " · ждёт привязки") : "Сохранён", "warn");
+          }
           byId("dot1").classList.add("done");
         }
         if (state.secretsConfigured && state.secretsConfigured.gigaAuth) {
@@ -499,6 +581,40 @@
             setStatus("tgStatus", "err", "❌ " + (err && err.message ? err.message : "Ошибка вызова."));
           })
           .setup_testTelegram(byId("botToken").value.trim());
+      });
+
+      byId("btnBindTg").addEventListener("click", function () {
+        var btn = this;
+        btn.disabled = true;
+        setStatus("tgStatus", "warn", "Готовлю одноразовую Deep Link ссылку...");
+        google.script.run
+          .withSuccessHandler(function (res) {
+            btn.disabled = false;
+            byId("botToken").value = "";
+            if (!res || !res.ok) {
+              setStatus("tgStatus", "err", "❌ " + (res ? res.error : "Не удалось создать ссылку привязки."));
+              return;
+            }
+            if (res.state) applyState(res.state);
+            if (res.alreadyLinked) {
+              setStatus("tgStatus", "ok", "✅ Владелец уже привязан. Посторонние чаты игнорируются.");
+              byId("tgLinkBox").classList.add("hidden");
+              return;
+            }
+            var msg = "🔗 Ссылка создана (действует 15 мин, одноразовая).";
+            if (!res.triggersActive) {
+              msg += "\n⚠️ Сначала нажмите «Установить приложение», чтобы бот начал получать сообщения (до 1 мин задержки).";
+            } else {
+              msg += " Откройте ссылку ниже и нажмите Start в личном чате.";
+            }
+            setStatus("tgStatus", res.triggersActive ? "ok" : "warn", msg);
+            renderLinkBox("tgLinkBox", res);
+          })
+          .withFailureHandler(function (err) {
+            btn.disabled = false;
+            setStatus("tgStatus", "err", "❌ " + (err && err.message ? err.message : "Ошибка вызова."));
+          })
+          .setup_createTelegramLink(byId("botToken").value.trim() || null);
       });
 
       byId("btnTestGiga").addEventListener("click", function () {
@@ -546,6 +662,37 @@
           .setup_testArena(byId("arenaKey").value.trim() || null, byId("arenaUrl").value.trim());
       });
 
+      byId("btnConnectCal").addEventListener("click", function () {
+        var btn = this;
+        btn.disabled = true;
+        setStatus("calStatus", "warn", "Ищу календари Биология, Русский, Учёба, Химия...");
+        google.script.run
+          .withSuccessHandler(function (res) {
+            btn.disabled = false;
+            if (!res || !res.ok) {
+              setStatus("calStatus", "err", "❌ " + (res ? res.error : "Ошибка подключения календарей."));
+              return;
+            }
+            if (res.state) applyState(res.state);
+            if (res.available) renderCalendars(res.available);
+            var lines = (res.report || []).map(function (r) {
+              if (r.status === "found") return "✅ " + r.name + " — подключён";
+              if (r.status === "ambiguous") return "⚠️ " + r.name + " — найдено несколько (" + r.count + "), выберите вручную";
+              return "⚪ " + r.name + " — не найден";
+            });
+            setStatus(
+              "calStatus",
+              res.selected && res.selected.length ? "ok" : "warn",
+              lines.join("\n") || "Календари не найдены."
+            );
+          })
+          .withFailureHandler(function (err) {
+            btn.disabled = false;
+            setStatus("calStatus", "err", "❌ " + (err && err.message ? err.message : "Ошибка подключения."));
+          })
+          .setup_connectCalendars();
+      });
+
       byId("btnLoadCal").addEventListener("click", function () {
         var btn = this;
         btn.disabled = true;
@@ -571,6 +718,7 @@
           gigaModel: byId("gigaModel").value.trim(),
           gigaBaseUrl: byId("gigaBaseUrl").value.trim(),
           gigaDailyLimit: Number(byId("gigaDailyLimit").value),
+          gigaMonthlyLimit: Number(byId("gigaMonthlyLimit").value),
           arenaEnabled: byId("arenaEnabled").checked,
           arenaKey: byId("arenaKey").value.trim(),
           arenaUrl: byId("arenaUrl").value.trim(),
@@ -599,10 +747,11 @@
             var msg = "✅ AI Hub установлен! Бот: @" + res.install.username +
               "\nКалендари: " + ((res.install.calendars || []).join(", ") || "не выбраны");
             setStatus("mainStatus", "ok", msg);
-            if (res.install.linkCommand) {
-              var box = byId("linkBox");
-              box.textContent = "Отправьте вашему боту (действует 15 мин): " + res.install.linkCommand;
-              box.classList.remove("hidden");
+            if (res.install.linkUrl || res.install.linkCommand) {
+              byId("tgLinkBox").classList.add("hidden");
+              renderLinkBox("linkBox", res.install);
+            } else {
+              byId("linkBox").classList.add("hidden");
             }
             applyState(res.state);
           })

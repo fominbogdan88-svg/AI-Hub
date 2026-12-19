@@ -28,25 +28,31 @@ function onOpen() {
 
 function openSetup() {
   try {
-    const html = HtmlService.createHtmlOutputFromFile("Setup")
+    const html = (typeof AIHUB_EMBEDDED_HTML !== "undefined" && AIHUB_EMBEDDED_HTML && AIHUB_EMBEDDED_HTML.setup)
+      ? HtmlService.createHtmlOutput(AIHUB_EMBEDDED_HTML.setup)
+      : HtmlService.createHtmlOutputFromFile("Setup");
+    html
       .setWidth(560)
       .setHeight(720)
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
     SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Мастер настройки");
   } catch (e) {
-    console.log("Для графического мастера добавьте Setup.html в проект Apps Script привязанной Google Таблицы.");
+    console.log("Для графического мастера добавьте Setup.html в проект Apps Script привязанной Google Таблицы или используйте dist/AI-Hub-Standalone.gs.");
   }
 }
 
 function openDashboard() {
   try {
-    const html = HtmlService.createHtmlOutputFromFile("Dashboard")
+    const html = (typeof AIHUB_EMBEDDED_HTML !== "undefined" && AIHUB_EMBEDDED_HTML && AIHUB_EMBEDDED_HTML.dashboard)
+      ? HtmlService.createHtmlOutput(AIHUB_EMBEDDED_HTML.dashboard)
+      : HtmlService.createHtmlOutputFromFile("Dashboard");
+    html
       .setWidth(880)
       .setHeight(680)
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
     SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Панель управления");
   } catch (e) {
-    console.log("Для панели управления добавьте Dashboard.html в проект Apps Script привязанной Google Таблицы.");
+    console.log("Для панели управления добавьте Dashboard.html в проект Apps Script привязанной Google Таблицы или используйте dist/AI-Hub-Standalone.gs.");
   }
 }
 
@@ -90,9 +96,12 @@ function menuResetSettings() {
 }
 
 function formatDiagnosticsText(d) {
+  const tgStatus = d.telegram.ok
+    ? ("OK @" + d.telegram.username + (d.telegram.ownerLinked ? " (владелец привязан)" : " (ждёт привязки)"))
+    : ("Ошибка: " + d.telegram.error);
   return [
     "Версия: " + d.version,
-    "Telegram: " + (d.telegram.ok ? ("OK @" + d.telegram.username) : ("Ошибка: " + d.telegram.error)),
+    "Telegram: " + tgStatus,
     "GigaChat: " + (d.gigachat.ok ? "OK" : d.gigachat.error),
     "Arena API: " + d.arena.status,
     "Календарей подключено: " + d.calendars.count,
@@ -140,6 +149,7 @@ const AIHubDashboard = {
       gigaScope: AIHubGigaChat.scope(),
       gigaDailyLimit: AIHubStats.dailyLimit("giga"),
       gigaMonthlyLimit: AIHubStats.monthlyLimit("giga"),
+      botUsername: AIHubConfig.get("TG_BOT_USERNAME", ""),
       secretsConfigured: {
         botToken: AIHubConfig.hasSecret("BOT_TOKEN"),
         gigaAuth: AIHubConfig.hasSecret("GIGA_AUTH"),
@@ -160,8 +170,10 @@ const AIHubDashboard = {
 
   diagnostics() {
     const tg = AIHubConfig.hasSecret("BOT_TOKEN")
-      ? AIHubTelegram.testConnection()
-      : { ok: false, error: "BOT_TOKEN не указан" };
+      ? Object.assign(AIHubTelegram.testConnection(), {
+          ownerLinked: AIHubConfig.hasSecret("OWNER_ID")
+        })
+      : { ok: false, error: "BOT_TOKEN не указан", ownerLinked: AIHubConfig.hasSecret("OWNER_ID") };
 
     const giga = AIHubConfig.hasSecret("GIGA_AUTH")
       ? AIHubGigaChat.testConnection()
@@ -341,14 +353,93 @@ const AIHubDashboard = {
     if (!res.ok) return res;
     AIHubStorage.logAction("toggle", key + " -> " + String(value), "ok");
     return { ok: true, state: this.getState() };
+  },
+
+  /**
+   * Автоматически ищет и подключает стандартные календари (Биология, Русский, Учёба, Химия).
+   */
+  connectDefaultCalendars() {
+    try {
+      const res = AIHubCalendar.autoConnectDefaults();
+      const available = AIHubCalendar.listAvailableCalendars();
+      AIHubStorage.logAction(
+        "calendar_connect",
+        "Подключено стандартных календарей: " + res.selected.length,
+        res.selected.length ? "ok" : "warn"
+      );
+      return {
+        ok: true,
+        selected: res.selected,
+        report: res.report,
+        available: available,
+        state: this.getState()
+      };
+    } catch (e) {
+      return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+    }
+  },
+
+  /**
+   * Генерирует одноразовую Deep Link ссылку для привязки владельца в Telegram.
+   * Существующий webhook не перезаписывается.
+   */
+  createTelegramLink(tokenOverride) {
+    if (AIHubConfig.hasSecret("OWNER_ID")) {
+      return {
+        ok: true,
+        alreadyLinked: true,
+        username: AIHubConfig.get("TG_BOT_USERNAME", ""),
+        deepLink: null,
+        deepLinkCommand: null,
+        linkCommand: null,
+        state: this.getState()
+      };
+    }
+
+    const candidate = tokenOverride ? String(tokenOverride).trim() : "";
+    const hasSaved = AIHubConfig.hasSecret("BOT_TOKEN");
+    if (!candidate && !hasSaved) {
+      return { ok: false, error: "Сначала введите BOT_TOKEN и проверьте подключение Telegram." };
+    }
+
+    const check = AIHubTelegram.testConnection(candidate || undefined);
+    if (!check.ok) {
+      return { ok: false, error: check.error };
+    }
+    if (check.hasWebhook) {
+      return { ok: false, error: check.webhookWarning };
+    }
+
+    if (candidate) {
+      AIHubConfig.set("BOT_TOKEN", candidate);
+    }
+    if (check.username) {
+      AIHubConfig.set("TG_BOT_USERNAME", check.username);
+    }
+
+    const link = AIHubSecurity.createLinkCode(check.username);
+    AIHubStorage.logAction("owner_link_code", "Сгенерирована одноразовая Deep Link ссылка.", "ok");
+    return {
+      ok: true,
+      alreadyLinked: false,
+      username: check.username || "",
+      deepLink: link.deepLink,
+      deepLinkCommand: link.deepLinkCommand,
+      linkCommand: link.linkCommand,
+      expiresAt: link.expiresAt,
+      triggersActive: AIHubInstaller.countTrigger("pollTelegram") > 0,
+      state: this.getState()
+    };
   }
 };
 
 // Глобальные RPC-обёртки для google.script.run в Setup.html и Dashboard.html
 function setup_getState() { return AIHubDashboard.getState(); }
 function setup_testTelegram(token) { return AIHubTelegram.testConnection(token); }
+function setup_createTelegramLink(token) { return AIHubDashboard.createTelegramLink(token); }
 function setup_testGigaChat(authKey) { return AIHubGigaChat.testConnection(authKey); }
 function setup_testArena(apiKey, url) { return AIHubArena.testConnection(apiKey, url); }
+function setup_connectCalendars() { return AIHubDashboard.connectDefaultCalendars(); }
 function setup_listCalendars() { return AIHubCalendar.listAvailableCalendars(); }
 function setup_saveAndInstall(payload) {
   const saved = AIHubDashboard.saveSetup(payload);

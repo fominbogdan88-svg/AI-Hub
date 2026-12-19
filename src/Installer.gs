@@ -66,6 +66,9 @@ const AIHubInstaller = {
     if (tgCheck.hasWebhook) {
       throw new Error("SETUP_WEBHOOK_EXISTS");
     }
+    if (tgCheck.username) {
+      AIHubConfig.set("TG_BOT_USERNAME", tgCheck.username);
+    }
 
     // Если календари ещё не выбраны вручную, пробуем найти 4 стандартных
     if (!AIHubCalendar.selectedCalendars().length) {
@@ -82,9 +85,9 @@ const AIHubInstaller = {
 
     this.syncTriggers();
 
-    let link = { alreadyLinked: true, code: null };
+    let link = { alreadyLinked: true, code: null, deepLink: null, deepLinkCommand: null, linkCommand: null };
     if (!AIHubConfig.hasSecret("OWNER_ID")) {
-      link = AIHubSecurity.createLinkCode();
+      link = AIHubSecurity.createLinkCode(tgCheck.username);
     } else {
       try {
         AIHubTelegram.send("✅ AI Hub v" + AIHUB_APP.VERSION + " установлен и готов к работе.", AIHubKeyboard.main());
@@ -99,7 +102,9 @@ const AIHubInstaller = {
       ok: true,
       username: tgCheck.username,
       calendars: AIHubCalendar.selectedCalendars().map(c => c.name),
-      linkCommand: link.code ? ("/link " + link.code) : null,
+      linkUrl: link.deepLink || null,
+      deepLinkCommand: link.deepLinkCommand || null,
+      linkCommand: link.linkCommand || null,
       alreadyLinked: link.alreadyLinked
     };
   },
@@ -132,8 +137,8 @@ function stopBot() {
   return AIHubInstaller.stop();
 }
 
-function createLinkCode() {
-  return AIHubSecurity.createLinkCode();
+function createLinkCode(botUsername) {
+  return AIHubSecurity.createLinkCode(botUsername);
 }
 
 function connectCalendars() {

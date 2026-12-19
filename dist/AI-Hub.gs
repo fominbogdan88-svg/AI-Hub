@@ -1,5 +1,5 @@
 /**
- * AI Hub v1.2.0 — объединённая сборка для Google Apps Script (V8)
+ * AI Hub v1.2.1 — объединённая сборка для Google Apps Script (V8)
  *
  * ВНИМАНИЕ:
  * - Этот файл сгенерирован автоматически командой: npm run build
@@ -22,8 +22,9 @@
 
 const AIHUB_APP = {
   NAME: "AI Hub",
-  VERSION: "1.2.0",
+  VERSION: "1.2.1",
   DEFAULT_TZ: "Asia/Krasnoyarsk",
+  OWNER_BINDING: "deep_link",
 
   DEFAULT_CALENDARS: [
     "Биология",
@@ -58,8 +59,8 @@ const AIHUB_APP = {
     LEGACY_BASE_URL: "https://gigachat.devices.sberbank.ru/api",
     DEFAULT_SCOPE: "GIGACHAT_API_PERS",
     DEFAULT_MODEL: "GigaChat",
-    DEFAULT_DAILY_LIMIT: 5000,
-    DEFAULT_MONTHLY_LIMIT: 150000,
+    DEFAULT_DAILY_LIMIT: 3000,
+    DEFAULT_MONTHLY_LIMIT: 60000,
     LEGACY_SHUTDOWN_DATE: "2026-12-25"
   },
 
@@ -283,6 +284,7 @@ const AIHubConfig = {
       version: AIHUB_APP.VERSION,
       exportedAt: new Date().toISOString(),
       timezone: this.timezone(),
+      ownerBinding: AIHUB_APP.OWNER_BINDING,
       provider: this.provider(),
       mode: this.mode(),
       autoRoute: this.autoRouteEnabled(),
@@ -557,19 +559,55 @@ const AIHubSecurity = {
   },
 
   /**
-   * Одноразовый код привязки владельца (действует 15 минут).
+   * Строит Telegram Deep Link для одноразовой привязки владельца.
+   * Ограничение Telegram Bot API: start-параметр до 64 символов [A-Za-z0-9_-].
    */
-  createLinkCode() {
+  buildDeepLink(username, code) {
+    const cleanUser = String(username || "").replace(/^@/, "").trim();
+    const cleanCode = String(code || "").trim();
+    if (!/^[A-Za-z0-9_]{3,64}$/.test(cleanUser)) return "";
+    if (!/^[A-Za-z0-9_-]{8,58}$/.test(cleanCode)) return "";
+    return "https://t.me/" + cleanUser + "?start=link_" + cleanCode;
+  },
+
+  /**
+   * Одноразовый код привязки владельца (действует 15 минут).
+   * Поддерживает Telegram Deep Linking (?start=link_<code>) и ручную команду /link <code>.
+   */
+  createLinkCode(botUsername) {
     if (AIHubConfig.hasSecret("OWNER_ID")) {
-      return { alreadyLinked: true, code: null, expiresAt: null };
+      return {
+        alreadyLinked: true,
+        code: null,
+        deepLink: null,
+        deepLinkCommand: null,
+        linkCommand: null,
+        expiresAt: null
+      };
     }
     const code = Utilities.getUuid();
     const expiresAt = Date.now() + AIHUB_APP.TIMING.LINK_TTL_MS;
+    const username = String(botUsername || AIHubConfig.get("TG_BOT_USERNAME", "")).replace(/^@/, "").trim();
+    const deepLink = this.buildDeepLink(username, code);
+    const deepLinkCommand = "/start link_" + code;
+    const linkCommand = "/link " + code;
+
     AIHubConfig.set("LINK_CODE", code);
     AIHubConfig.set("LINK_EXPIRES", expiresAt);
-    // Намеренно выводим инструкцию с одноразовым кодом только при явном вызове владельцем
-    console.log("Одноразовая команда привязки (действует 15 минут): /link " + code);
-    return { alreadyLinked: false, code: code, expiresAt: expiresAt };
+    // Намеренно выводим одноразовую ссылку/команду только при явном вызове владельцем
+    console.log(
+      deepLink
+        ? ("Одноразовая ссылка привязки (действует 15 минут): " + deepLink + " (резерв: " + linkCommand + ")")
+        : ("Одноразовая команда привязки (действует 15 минут): " + deepLinkCommand + " или " + linkCommand)
+    );
+    return {
+      alreadyLinked: false,
+      code: code,
+      deepLink: deepLink || null,
+      deepLinkCommand: deepLinkCommand,
+      linkCommand: linkCommand,
+      expiresAt: expiresAt
+    };
   },
 
   /**
@@ -603,13 +641,19 @@ const AIHubSecurity = {
       return { linked: false, reason: "expired" };
     }
     const text = String(message.text || "").trim();
-    if (!this.constantTimeEqual(text, "/link " + code)) {
+    const matchesDeepLink = this.constantTimeEqual(text, "/start link_" + code);
+    const matchesLegacy = this.constantTimeEqual(text, "/link " + code);
+    if (!(matchesDeepLink | matchesLegacy)) {
       return { linked: false, reason: "mismatch" };
     }
     AIHubConfig.set("OWNER_ID", String(message.from.id));
     AIHubConfig.del("LINK_CODE");
     AIHubConfig.del("LINK_EXPIRES");
-    return { linked: true, ownerId: String(message.from.id) };
+    return {
+      linked: true,
+      ownerId: String(message.from.id),
+      method: matchesDeepLink ? "deep_link" : "command"
+    };
   },
 
   /**
@@ -3925,25 +3969,31 @@ function onOpen() {
 
 function openSetup() {
   try {
-    const html = HtmlService.createHtmlOutputFromFile("Setup")
+    const html = (typeof AIHUB_EMBEDDED_HTML !== "undefined" && AIHUB_EMBEDDED_HTML && AIHUB_EMBEDDED_HTML.setup)
+      ? HtmlService.createHtmlOutput(AIHUB_EMBEDDED_HTML.setup)
+      : HtmlService.createHtmlOutputFromFile("Setup");
+    html
       .setWidth(560)
       .setHeight(720)
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
     SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Мастер настройки");
   } catch (e) {
-    console.log("Для графического мастера добавьте Setup.html в проект Apps Script привязанной Google Таблицы.");
+    console.log("Для графического мастера добавьте Setup.html в проект Apps Script привязанной Google Таблицы или используйте dist/AI-Hub-Standalone.gs.");
   }
 }
 
 function openDashboard() {
   try {
-    const html = HtmlService.createHtmlOutputFromFile("Dashboard")
+    const html = (typeof AIHUB_EMBEDDED_HTML !== "undefined" && AIHUB_EMBEDDED_HTML && AIHUB_EMBEDDED_HTML.dashboard)
+      ? HtmlService.createHtmlOutput(AIHUB_EMBEDDED_HTML.dashboard)
+      : HtmlService.createHtmlOutputFromFile("Dashboard");
+    html
       .setWidth(880)
       .setHeight(680)
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
     SpreadsheetApp.getUi().showModalDialog(html, "◈ AI Hub — Панель управления");
   } catch (e) {
-    console.log("Для панели управления добавьте Dashboard.html в проект Apps Script привязанной Google Таблицы.");
+    console.log("Для панели управления добавьте Dashboard.html в проект Apps Script привязанной Google Таблицы или используйте dist/AI-Hub-Standalone.gs.");
   }
 }
 
@@ -3987,9 +4037,12 @@ function menuResetSettings() {
 }
 
 function formatDiagnosticsText(d) {
+  const tgStatus = d.telegram.ok
+    ? ("OK @" + d.telegram.username + (d.telegram.ownerLinked ? " (владелец привязан)" : " (ждёт привязки)"))
+    : ("Ошибка: " + d.telegram.error);
   return [
     "Версия: " + d.version,
-    "Telegram: " + (d.telegram.ok ? ("OK @" + d.telegram.username) : ("Ошибка: " + d.telegram.error)),
+    "Telegram: " + tgStatus,
     "GigaChat: " + (d.gigachat.ok ? "OK" : d.gigachat.error),
     "Arena API: " + d.arena.status,
     "Календарей подключено: " + d.calendars.count,
@@ -4037,6 +4090,7 @@ const AIHubDashboard = {
       gigaScope: AIHubGigaChat.scope(),
       gigaDailyLimit: AIHubStats.dailyLimit("giga"),
       gigaMonthlyLimit: AIHubStats.monthlyLimit("giga"),
+      botUsername: AIHubConfig.get("TG_BOT_USERNAME", ""),
       secretsConfigured: {
         botToken: AIHubConfig.hasSecret("BOT_TOKEN"),
         gigaAuth: AIHubConfig.hasSecret("GIGA_AUTH"),
@@ -4057,8 +4111,10 @@ const AIHubDashboard = {
 
   diagnostics() {
     const tg = AIHubConfig.hasSecret("BOT_TOKEN")
-      ? AIHubTelegram.testConnection()
-      : { ok: false, error: "BOT_TOKEN не указан" };
+      ? Object.assign(AIHubTelegram.testConnection(), {
+          ownerLinked: AIHubConfig.hasSecret("OWNER_ID")
+        })
+      : { ok: false, error: "BOT_TOKEN не указан", ownerLinked: AIHubConfig.hasSecret("OWNER_ID") };
 
     const giga = AIHubConfig.hasSecret("GIGA_AUTH")
       ? AIHubGigaChat.testConnection()
@@ -4238,14 +4294,93 @@ const AIHubDashboard = {
     if (!res.ok) return res;
     AIHubStorage.logAction("toggle", key + " -> " + String(value), "ok");
     return { ok: true, state: this.getState() };
+  },
+
+  /**
+   * Автоматически ищет и подключает стандартные календари (Биология, Русский, Учёба, Химия).
+   */
+  connectDefaultCalendars() {
+    try {
+      const res = AIHubCalendar.autoConnectDefaults();
+      const available = AIHubCalendar.listAvailableCalendars();
+      AIHubStorage.logAction(
+        "calendar_connect",
+        "Подключено стандартных календарей: " + res.selected.length,
+        res.selected.length ? "ok" : "warn"
+      );
+      return {
+        ok: true,
+        selected: res.selected,
+        report: res.report,
+        available: available,
+        state: this.getState()
+      };
+    } catch (e) {
+      return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+    }
+  },
+
+  /**
+   * Генерирует одноразовую Deep Link ссылку для привязки владельца в Telegram.
+   * Существующий webhook не перезаписывается.
+   */
+  createTelegramLink(tokenOverride) {
+    if (AIHubConfig.hasSecret("OWNER_ID")) {
+      return {
+        ok: true,
+        alreadyLinked: true,
+        username: AIHubConfig.get("TG_BOT_USERNAME", ""),
+        deepLink: null,
+        deepLinkCommand: null,
+        linkCommand: null,
+        state: this.getState()
+      };
+    }
+
+    const candidate = tokenOverride ? String(tokenOverride).trim() : "";
+    const hasSaved = AIHubConfig.hasSecret("BOT_TOKEN");
+    if (!candidate && !hasSaved) {
+      return { ok: false, error: "Сначала введите BOT_TOKEN и проверьте подключение Telegram." };
+    }
+
+    const check = AIHubTelegram.testConnection(candidate || undefined);
+    if (!check.ok) {
+      return { ok: false, error: check.error };
+    }
+    if (check.hasWebhook) {
+      return { ok: false, error: check.webhookWarning };
+    }
+
+    if (candidate) {
+      AIHubConfig.set("BOT_TOKEN", candidate);
+    }
+    if (check.username) {
+      AIHubConfig.set("TG_BOT_USERNAME", check.username);
+    }
+
+    const link = AIHubSecurity.createLinkCode(check.username);
+    AIHubStorage.logAction("owner_link_code", "Сгенерирована одноразовая Deep Link ссылка.", "ok");
+    return {
+      ok: true,
+      alreadyLinked: false,
+      username: check.username || "",
+      deepLink: link.deepLink,
+      deepLinkCommand: link.deepLinkCommand,
+      linkCommand: link.linkCommand,
+      expiresAt: link.expiresAt,
+      triggersActive: AIHubInstaller.countTrigger("pollTelegram") > 0,
+      state: this.getState()
+    };
   }
 };
 
 // Глобальные RPC-обёртки для google.script.run в Setup.html и Dashboard.html
 function setup_getState() { return AIHubDashboard.getState(); }
 function setup_testTelegram(token) { return AIHubTelegram.testConnection(token); }
+function setup_createTelegramLink(token) { return AIHubDashboard.createTelegramLink(token); }
 function setup_testGigaChat(authKey) { return AIHubGigaChat.testConnection(authKey); }
 function setup_testArena(apiKey, url) { return AIHubArena.testConnection(apiKey, url); }
+function setup_connectCalendars() { return AIHubDashboard.connectDefaultCalendars(); }
 function setup_listCalendars() { return AIHubCalendar.listAvailableCalendars(); }
 function setup_saveAndInstall(payload) {
   const saved = AIHubDashboard.saveSetup(payload);
@@ -4339,6 +4474,9 @@ const AIHubInstaller = {
     if (tgCheck.hasWebhook) {
       throw new Error("SETUP_WEBHOOK_EXISTS");
     }
+    if (tgCheck.username) {
+      AIHubConfig.set("TG_BOT_USERNAME", tgCheck.username);
+    }
 
     // Если календари ещё не выбраны вручную, пробуем найти 4 стандартных
     if (!AIHubCalendar.selectedCalendars().length) {
@@ -4355,9 +4493,9 @@ const AIHubInstaller = {
 
     this.syncTriggers();
 
-    let link = { alreadyLinked: true, code: null };
+    let link = { alreadyLinked: true, code: null, deepLink: null, deepLinkCommand: null, linkCommand: null };
     if (!AIHubConfig.hasSecret("OWNER_ID")) {
-      link = AIHubSecurity.createLinkCode();
+      link = AIHubSecurity.createLinkCode(tgCheck.username);
     } else {
       try {
         AIHubTelegram.send("✅ AI Hub v" + AIHUB_APP.VERSION + " установлен и готов к работе.", AIHubKeyboard.main());
@@ -4372,7 +4510,9 @@ const AIHubInstaller = {
       ok: true,
       username: tgCheck.username,
       calendars: AIHubCalendar.selectedCalendars().map(c => c.name),
-      linkCommand: link.code ? ("/link " + link.code) : null,
+      linkUrl: link.deepLink || null,
+      deepLinkCommand: link.deepLinkCommand || null,
+      linkCommand: link.linkCommand || null,
       alreadyLinked: link.alreadyLinked
     };
   },
@@ -4405,8 +4545,8 @@ function stopBot() {
   return AIHubInstaller.stop();
 }
 
-function createLinkCode() {
-  return AIHubSecurity.createLinkCode();
+function createLinkCode(botUsername) {
+  return AIHubSecurity.createLinkCode(botUsername);
 }
 
 function connectCalendars() {
@@ -4464,7 +4604,7 @@ const AIHubMain = {
     const message = update.message;
     const query = update.callback_query;
 
-    // Если владелец ещё не привязан — принимаем ТОЛЬКО команду /link <одноразовый_код> в личке
+    // Если владелец ещё не привязан — принимаем ТОЛЬКО Deep Link (/start link_<код>) или /link <код> в личке
     if (!AIHubConfig.hasSecret("OWNER_ID")) {
       if (message && message.text) {
         const linked = AIHubSecurity.tryLinkOwner(message);

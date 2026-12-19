@@ -171,3 +171,23 @@ test('Стоимость Arena рассчитывается только при 
   const cost = ctx.AIHubStats.computeArenaCost({ prompt_tokens: 1000000, completion_tokens: 500000 });
   assert.equal(cost, 5.0);
 });
+
+test('Конфигурация по умолчанию соответствует заданным лимитам и настройкам', () => {
+  const { ctx } = createGasContext({ properties: {} });
+  const cfg = ctx.AIHubConfig.exportSafe();
+  assert.equal(cfg.app, 'AI Hub');
+  assert.equal(cfg.timezone, 'Asia/Krasnoyarsk');
+  assert.equal(cfg.ownerBinding, 'deep_link');
+  assert.equal(cfg.provider, 'giga');
+  assert.equal(cfg.gigaModel, 'GigaChat');
+  assert.equal(cfg.gigaScope, 'GIGACHAT_API_PERS');
+  assert.equal(cfg.gigaDailyLimit, 3000);
+  assert.equal(cfg.gigaMonthlyLimit, 60000);
+  assert.equal(cfg.arenaEnabled, false);
+  assert.equal(cfg.arenaDailyLimit, 10000);
+  assert.equal(cfg.calendarWrite, false);
+  assert.equal(cfg.confirmChanges, true);
+  assert.equal(ctx.AIHubStats.dailyLimit('giga'), 3000);
+  assert.equal(ctx.AIHubStats.monthlyLimit('giga'), 60000);
+  assert.equal(ctx.AIHubStats.dailyLimit('arena'), 10000);
+});

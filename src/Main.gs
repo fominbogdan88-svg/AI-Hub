@@ -9,7 +9,7 @@ const AIHubMain = {
     const message = update.message;
     const query = update.callback_query;
 
-    // Если владелец ещё не привязан — принимаем ТОЛЬКО команду /link <одноразовый_код> в личке
+    // Если владелец ещё не привязан — принимаем ТОЛЬКО Deep Link (/start link_<код>) или /link <код> в личке
     if (!AIHubConfig.hasSecret("OWNER_ID")) {
       if (message && message.text) {
         const linked = AIHubSecurity.tryLinkOwner(message);

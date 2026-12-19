@@ -6,8 +6,9 @@
 
 const AIHUB_APP = {
   NAME: "AI Hub",
-  VERSION: "1.2.0",
+  VERSION: "1.2.1",
   DEFAULT_TZ: "Asia/Krasnoyarsk",
+  OWNER_BINDING: "deep_link",
 
   DEFAULT_CALENDARS: [
     "Биология",
@@ -42,8 +43,8 @@ const AIHUB_APP = {
     LEGACY_BASE_URL: "https://gigachat.devices.sberbank.ru/api",
     DEFAULT_SCOPE: "GIGACHAT_API_PERS",
     DEFAULT_MODEL: "GigaChat",
-    DEFAULT_DAILY_LIMIT: 5000,
-    DEFAULT_MONTHLY_LIMIT: 150000,
+    DEFAULT_DAILY_LIMIT: 3000,
+    DEFAULT_MONTHLY_LIMIT: 60000,
     LEGACY_SHUTDOWN_DATE: "2026-12-25"
   },
 
@@ -267,6 +268,7 @@ const AIHubConfig = {
       version: AIHUB_APP.VERSION,
       exportedAt: new Date().toISOString(),
       timezone: this.timezone(),
+      ownerBinding: AIHUB_APP.OWNER_BINDING,
       provider: this.provider(),
       mode: this.mode(),
       autoRoute: this.autoRouteEnabled(),
