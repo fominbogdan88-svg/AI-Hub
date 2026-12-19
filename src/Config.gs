@@ -6,7 +6,7 @@
 
 const AIHUB_APP = {
   NAME: "AI Hub",
-  VERSION: "1.2.1",
+  VERSION: "1.5.0",
   DEFAULT_TZ: "Asia/Krasnoyarsk",
   OWNER_BINDING: "deep_link",
 
@@ -294,6 +294,12 @@ const AIHubConfig = {
       arenaMonthlyLimit: this.getNum("ARENA_MONTHLY_LIMIT", AIHUB_APP.ARENA.DEFAULT_MONTHLY_LIMIT),
       arenaInputPricePer1M: this.get("ARENA_INPUT_PRICE_PER_1M", ""),
       arenaOutputPricePer1M: this.get("ARENA_OUTPUT_PRICE_PER_1M", ""),
+      financeBlockUnknownPricing: this.getBool("BLOCK_UNKNOWN_PRICING", true),
+      financeNotifyExpenses: this.getBool("NOTIFY_EXPENSES", true),
+      financeDailySpendLimit: this.get("ARENA_DAILY_SPEND_LIMIT", ""),
+      financeMonthlySpendLimit: this.get("ARENA_MONTHLY_SPEND_LIMIT", ""),
+      financeMaxRequestCost: this.get("ARENA_MAX_REQUEST_COST", ""),
+      financeMinBalance: this.get("ARENA_MIN_BALANCE", ""),
       selectedCalendars: (this.getJson("CALENDARS", []) || []).map(c => ({
         name: c.name
       })),

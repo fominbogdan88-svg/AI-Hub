@@ -14,6 +14,9 @@ const AIHubStorage = {
   },
 
   spreadsheet() {
+    if (typeof HubFinanceConfig !== "undefined") {
+      return HubFinanceConfig.spreadsheet();
+    }
     if (typeof SpreadsheetApp === "undefined") return null;
     try {
       return SpreadsheetApp.getActiveSpreadsheet();

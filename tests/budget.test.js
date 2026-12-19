@@ -89,8 +89,8 @@ test('Исчерпание дневного и месячного лимитов
   assert.equal(arenaCalled, false);
 });
 
-test('HTTP 401, 403, 429 (+ Retry-After) и 500 обрабатываются без fallback', () => {
-  for (const status of [401, 403, 429, 500]) {
+test('HTTP 401, 402, 403, 422, 429 (+ Retry-After) и 500 обрабатываются без fallback', () => {
+  for (const status of [401, 402, 403, 422, 429, 500]) {
     const { ctx, fetchLog } = createGasContext({
       properties: {
         PROVIDER: 'arena',
@@ -98,11 +98,16 @@ test('HTTP 401, 403, 429 (+ Retry-After) и 500 обрабатываются б�
         ARENA_KEY: 'sk-arena-test',
         ARENA_URL: 'https://api.arena.ai/v1/chat/completions',
         ARENA_CHAT_MODEL: 'arena-auto',
+        BLOCK_UNKNOWN_PRICING: 'false',
         GIGA_AUTH: 'dGVzdDpwYXNz'
       },
       fetchHandler: (url) => {
         if (url.includes('arena.ai')) {
-          return mockResponse(status, { error: 'fail' }, status === 429 ? { 'Retry-After': '12' } : {});
+          return mockResponse(
+            status,
+            { error: { code: status === 402 ? 'out_of_credits' : 'fail' } },
+            status === 429 ? { 'Retry-After': '12' } : { 'X-Arena-Trace-ID': 'trace-test-1' }
+          );
         }
         throw new Error('Fallback to GigaChat is forbidden: ' + url);
       }
@@ -114,6 +119,9 @@ test('HTTP 401, 403, 429 (+ Retry-After) и 500 обрабатываются б�
     assert.match(res.error, new RegExp(String(status)));
     if (status === 429) {
       assert.match(res.error, /12/);
+    }
+    if (status === 402) {
+      assert.match(res.error, /out_of_credits/);
     }
   }
 });

@@ -30,7 +30,7 @@ const AIHubGigaChat = {
   },
 
   clearTokenCache() {
-    AIHubConfig.cache().removeAll([this.TOKEN_CACHE_KEY, this.TOKEN_FP_KEY]);
+    HubGigaConnection.invalidate();
   },
 
   credentialFingerprint(authKey, scope) {
@@ -38,88 +38,11 @@ const AIHubGigaChat = {
   },
 
   getAccessToken(forceRefresh, authOverride) {
-    const key = (authOverride !== undefined && authOverride !== null
-      ? String(authOverride)
-      : AIHubConfig.get("GIGA_AUTH", "")
-    ).replace(/^Basic\s+/i, "").trim();
-
-    if (!key) {
-      throw new Error("GIGA_NO_AUTH_KEY");
-    }
-
-    const scope = this.scope();
-    const fp = this.credentialFingerprint(key, scope);
-    const cache = AIHubConfig.cache();
-
-    // При смене ключа или scope старый кеш автоматически сбрасывается
-    if (!forceRefresh && !authOverride) {
-      const cached = cache.get(this.TOKEN_CACHE_KEY);
-      const cachedFp = cache.get(this.TOKEN_FP_KEY);
-      if (cached && cachedFp === fp) {
-        return cached;
-      }
-      if (cached && cachedFp !== fp) {
-        this.clearTokenCache();
-      }
-    }
-
-    let response;
     try {
-      response = UrlFetchApp.fetch(AIHUB_APP.GIGA.OAUTH_URL, {
-        method: "post",
-        contentType: "application/x-www-form-urlencoded",
-        headers: {
-          "Authorization": "Basic " + key,
-          "RqUID": Utilities.getUuid(),
-          "Accept": "application/json"
-        },
-        payload: "scope=" + encodeURIComponent(scope),
-        followRedirects: false,
-        muteHttpExceptions: true,
-        validateHttpsCertificates: true
-      });
+      return HubGigaConnection.getAccessToken(forceRefresh, authOverride);
     } catch (e) {
-      throw new Error("GIGA_OAUTH_NETWORK_OR_TLS_ERROR");
+      throw new Error(AIHubSecurity.sanitizeError(e));
     }
-
-    const status = response.getResponseCode();
-    if (status === 401 || status === 403) {
-      this.clearTokenCache();
-      throw new Error("GIGA_OAUTH_HTTP_" + status);
-    }
-    if (status === 429) {
-      throw new Error("GIGA_OAUTH_HTTP_429");
-    }
-    if (status !== 200) {
-      throw new Error("GIGA_OAUTH_HTTP_" + status);
-    }
-
-    let data;
-    try {
-      data = JSON.parse(response.getContentText());
-    } catch (e) {
-      throw new Error("GIGA_OAUTH_BAD_JSON");
-    }
-
-    if (!data || !data.access_token) {
-      throw new Error("GIGA_NO_ACCESS_TOKEN");
-    }
-
-    // Расчёт TTL по expires_at (unix ms) с запасом 120 сек
-    let ttlSec = 1500;
-    if (data.expires_at && Number.isFinite(Number(data.expires_at))) {
-      const rawMs = Number(data.expires_at);
-      const expMs = rawMs < 1e12 ? rawMs * 1000 : rawMs;
-      ttlSec = Math.floor((expMs - Date.now()) / 1000) - 120;
-    }
-    ttlSec = Math.max(60, Math.min(1740, ttlSec));
-
-    if (!authOverride) {
-      cache.put(this.TOKEN_CACHE_KEY, data.access_token, ttlSec);
-      cache.put(this.TOKEN_FP_KEY, fp, ttlSec);
-    }
-
-    return data.access_token;
   },
 
   listModels(authOverride) {
@@ -127,41 +50,16 @@ const AIHubGigaChat = {
     if (!info.ok) {
       throw new Error("GIGA_INVALID_BASE_URL");
     }
-    const token = this.getAccessToken(false, authOverride);
-    let response;
-    try {
-      response = UrlFetchApp.fetch(info.url + "/v1/models", {
-        method: "get",
-        headers: {
-          "Authorization": "Bearer " + token,
-          "Accept": "application/json"
-        },
-        followRedirects: false,
-        muteHttpExceptions: true,
-        validateHttpsCertificates: true
-      });
-    } catch (e) {
-      throw new Error("GIGA_MODELS_NETWORK_OR_TLS_ERROR");
-    }
-
-    const status = response.getResponseCode();
-    if (status === 401) {
-      if (!authOverride) this.clearTokenCache();
-      throw new Error("GIGA_HTTP_401");
-    }
-    if (status !== 200) {
-      throw new Error("GIGA_HTTP_" + status);
-    }
-
-    const data = JSON.parse(response.getContentText());
-    const models = Array.isArray(data && data.data)
-      ? data.data.map(m => m && m.id).filter(Boolean)
-      : [];
+    const models = HubGigaConnection.getModels(authOverride);
     return {
       models: models,
       legacyUrl: info.legacy,
       baseUrl: info.url
     };
+  },
+
+  getBalance(authOverride) {
+    return HubGigaConnection.getBalance(authOverride);
   },
 
   testConnection(authOverride) {
@@ -181,17 +79,7 @@ const AIHubGigaChat = {
       };
     } catch (err) {
       const code = AIHubSecurity.sanitizeError(err);
-      let hint = "";
-      if (code === "GIGA_OAUTH_NETWORK_OR_TLS_ERROR" || code === "GIGA_MODELS_NETWORK_OR_TLS_ERROR") {
-        hint = "Google Apps Script не смог подключиться по HTTPS (возможна блокировка порта 9443 или отсутствие корневого сертификата НУЦ Минцифры). Не отключайте проверку TLS — см. docs/GIGACHAT.md.";
-      } else if (code === "GIGA_OAUTH_HTTP_401" || code === "GIGA_HTTP_401") {
-        hint = "Проверьте Authorization Key (без префикса Basic) и scope (GIGACHAT_API_PERS).";
-      } else if (code === "GIGA_OAUTH_HTTP_403" || code === "GIGA_HTTP_403") {
-        hint = "Доступ запрещён (проверьте права проекта и scope).";
-      } else if (code === "GIGA_OAUTH_HTTP_429" || code === "GIGA_HTTP_429") {
-        hint = "Превышен лимит запросов GigaChat API. Повторите позже.";
-      }
-      return { ok: false, code: code, error: hint || ("Ошибка GigaChat: " + code) };
+      return { ok: false, code: code, error: HubProviderDiagnostics.explain(code) };
     }
   },
 
@@ -205,7 +93,7 @@ const AIHubGigaChat = {
       return {
         ok: false,
         code: "GIGA_NOT_CONFIGURED",
-        error: "GigaChat пока не подключён. Календарь и локальные команды работают без ключа."
+        error: "GigaChat пока не подключён. Календарь, финансы и локальные команды работают без ключа."
       };
     }
 
@@ -223,7 +111,7 @@ const AIHubGigaChat = {
     }
 
     const model = opts.model || this.model();
-    const url = info.url + "/v1/chat/completions";
+    const stableRequestId = opts.requestId || ("giga_req_" + Utilities.getUuid());
     const body = {
       model: model,
       messages: messages,
@@ -231,45 +119,20 @@ const AIHubGigaChat = {
       stream: false
     };
 
-    const attempt = (forceRefresh) => {
-      let token;
-      try {
-        token = this.getAccessToken(forceRefresh);
-      } catch (e) {
-        return { ok: false, code: AIHubSecurity.sanitizeError(e), status: 0 };
-      }
-
-      let response;
-      try {
-        response = UrlFetchApp.fetch(url, {
-          method: "post",
-          contentType: "application/json",
-          headers: {
-            "Authorization": "Bearer " + token,
-            "Accept": "application/json"
-          },
-          payload: JSON.stringify(body),
-          followRedirects: false,
-          muteHttpExceptions: true,
-          validateHttpsCertificates: true
-        });
-      } catch (e) {
-        return { ok: false, code: "GIGA_NETWORK_OR_TLS_ERROR", status: 0 };
-      }
-
-      const status = response.getResponseCode();
-      return { ok: status === 200, status: status, response: response };
-    };
-
-    let res = attempt(false);
-    // Однократное обновление OAuth-токена при HTTP 401
-    if (!res.ok && res.status === 401) {
-      this.clearTokenCache();
-      res = attempt(true);
+    let res;
+    try {
+      res = HubGigaConnection.postChat(body, true);
+    } catch (err) {
+      const code = AIHubSecurity.sanitizeError(err);
+      return {
+        ok: false,
+        code: code,
+        error: this.formatHttpError(0, code)
+      };
     }
 
-    if (!res.ok) {
-      const code = res.code || ("GIGA_HTTP_" + res.status);
+    if (res.status !== 200) {
+      const code = "GIGA_HTTP_" + res.status;
       return {
         ok: false,
         code: code,
@@ -277,10 +140,8 @@ const AIHubGigaChat = {
       };
     }
 
-    let result;
-    try {
-      result = JSON.parse(res.response.getContentText());
-    } catch (e) {
+    const result = res.data;
+    if (!result || typeof result !== "object") {
       return { ok: false, code: "GIGA_BAD_JSON", error: "GigaChat вернул некорректный JSON." };
     }
 
@@ -290,14 +151,31 @@ const AIHubGigaChat = {
       return { ok: false, code: "GIGA_EMPTY_ANSWER", error: "Модель GigaChat не вернула текстовый ответ." };
     }
 
+    const resolvedModel = result.model || model;
     const consumed = AIHubStats.recordUsage("giga", result.usage, inputEstimate + budget.allowedOutput);
+
+    // Записываем операцию в финансовую книгу без повторного вызова API при сбое таблицы
+    try {
+      if (typeof HubFinanceLedger !== "undefined") {
+        HubFinanceLedger.recordRequest({
+          id: result.id || stableRequestId,
+          provider: "gigachat",
+          model: resolvedModel,
+          usage: result.usage,
+          source: "api_usage"
+        });
+      }
+    } catch (ledgerErr) {
+      AIHubSecurity.safeLog("warn", "GIGA_LEDGER_WRITE_FAILED: " + AIHubSecurity.sanitizeError(ledgerErr));
+    }
+
     return {
       ok: true,
       provider: "giga",
-      model: result.model || model,
+      model: resolvedModel,
       content: answer,
       tokensUsed: consumed,
-      legacyWarning: info.legacy
+      legacyWarning: Boolean(res.legacy)
     };
   },
 
@@ -306,8 +184,8 @@ const AIHubGigaChat = {
     if (status === 403) return "⚠️ GigaChat HTTP 403: доступ запрещён (проверьте scope и тариф).";
     if (status === 429) return "⚠️ GigaChat HTTP 429: превышен лимит запросов. Повторите чуть позже.";
     if (status >= 500) return "⚠️ GigaChat HTTP " + status + ": временный сбой на стороне сервиса.";
-    if (code === "GIGA_NETWORK_OR_TLS_ERROR" || code === "GIGA_OAUTH_NETWORK_OR_TLS_ERROR") {
-      return "⚠️ Ошибка сети/TLS при обращении к GigaChat. Проверка сертификатов не отключается — см. docs/GIGACHAT.md.";
+    if (code && typeof HubProviderDiagnostics !== "undefined") {
+      return "⚠️ " + HubProviderDiagnostics.explain(code) + " (код: " + code + ", /check_giga).";
     }
     return "⚠️ Ошибка GigaChat (" + code + "). Другой провайдер не вызван.";
   }

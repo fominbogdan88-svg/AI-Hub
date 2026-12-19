@@ -1,5 +1,29 @@
 # Журнал изменений (CHANGELOG)
 
+## [1.5.0] — 2026-12-19
+
+### Добавлено
+- **Finance Engine** (`src/FinanceConfig.gs`, `src/FinancePricing.gs`, `src/FinanceLedger.gs`, `src/FinanceLocalEngine.gs`, `src/FinanceKeyboard.gs`, `src/Performance.gs`):
+  - База операций **`FinanceTransactions`** в существующей Google Таблице (`initializeFinanceEngine()`) с целочисленными нано-единицами (`1e9`, без float-ошибок), SHA-256 идемпотентностью транзакций, защитой от formula injection, кешированием агрегатов и периодами (сегодня/неделя/месяц/всё/с синхронизации).
+  - **Защита от случайных расходов**: по умолчанию `BLOCK_UNKNOWN_PRICING = true` (блокирует Arena API без заданного тарифа до сетевого запроса), атомарное резервирование бюджета при параллельных запросах (lock не удерживается во время HTTP), лимиты на запрос/день/месяц, минимальный защитный остаток и уведомления о порогах 50% / 75% / 90%.
+  - Поддержка кешированных входных токенов (`prompt_tokens_details.cached_tokens`) и отдельный адаптер для динамического роутера `arena-auto`.
+  - **Локальный движок финансовых и диагностических команд (0 токенов LLM)**: `/balance`, `/money`, `/credits`, `/tokens`, `/arena_balance`, `/giga_balance`, `/forecast`, `/lastcost`, `/expenses`, `/limits`, `/pricing`, `/speed`, `/check_giga`, `/check_arena`, `/diagnostics` + русские разговорные фразы и распознавание опечаток Damerau-Levenshtein (строго только для безопасных команд чтения!).
+  - Inline-клавиатура **`fin:*`** со строгим allowlist (`HubFinanceKeyboard.resolveCallback`).
+  - Телеметрия задержек **`AIHubPerf`** (`/speed`), разделяющая ожидание polling-триггера Telegram и локальную/LLM/Telegram обработку (без секретов и текстов сообщений).
+- **GigaChat Repair & Diagnostics** (`src/GigaChatConnection.gs`, `src/ProviderDiagnostics.gs`):
+  - Единый модуль авторизации (используется и `GigaChat.gs`, и диагностикой — без дублирования), проверка формата `GIGA_AUTH`, классификация ошибок (`GIGA_TLS_ERROR`, `GIGA_TIMEOUT`, `GIGA_NETWORK_UNAVAILABLE`, `GAS_QUOTA_EXCEEDED`), однократный авто-refresh при HTTP 401, заголовок `User-Agent`, официальный `GET /v1/balance` для предоплаченных пакетов (с корректной обработкой `403` на pay-as-you-go).
+  - Глобальные функции диагностики без генерации: `diagnoseGigaChat()`, `diagnoseArena()`, `diagnoseAllProviders()`, `openFinanceDiagnostics()`.
+  - Cooldown (15 сек.) для ручной диагностики из Telegram.
+- **Панель управления (`src/Dashboard.html` + `src/Dashboard.gs`)**: вкладки **«Обзор»**, **«💰 Финансы»** (ручная синхронизация Arena, лимиты, статус GigaChat, чекбоксы безопасности) и **«💳 Тарифы и скорость»** (таблица тарифов моделей, метрики `/speed`), пункты меню **`💰 Финансы и баланс`**, **`🔧 Проверить подключения`**, **`🛠 Обновить финансовую базу`**.
+- Документация: `docs/UPDATE.md`, `docs/FINANCE.md`, `docs/DIAGNOSTICS.md`.
+- Набор тестов `tests/finance.test.js` (покрыты все сценарии GigaChat, баланса, тарифов, кеша, идемпотентности, резервирования, блокировок, опечаток, callback-безопасности и сохранения настроек).
+
+### Изменено
+- `src/Telegram.gs`: глобальный `LockService` освобождается **до** вызова обработчиков `onUpdate` (после сохранения `TG_OFFSET` и дедупликации), чтобы длинные вызовы LLM не блокировали приём обновлений.
+- `src/Arena.gs`: обработка HTTP `402` (`out_of_credits`, `paid_credits_required`, `insufficient_credits_for_request`) и `422`, фиксация `X-Arena-Trace-ID`, резервирование бюджета до сетевого вызова, стабильный ID транзакции.
+- `src/Storage.gs`: поддержка `SPREADSHEET_ID` (fallback, если скрипт не привязан напрямую к таблице).
+- Сборка теперь объединяет **25 модулей** в `dist/AI-Hub.gs` и `dist/AI-Hub-Standalone.gs`.
+
 ## [1.2.1] — 2026-12-19
 
 ### Добавлено
