@@ -217,19 +217,55 @@ const AIHubSecurity = {
   },
 
   /**
-   * Одноразовый код привязки владельца (действует 15 минут).
+   * Строит Telegram Deep Link для одноразовой привязки владельца.
+   * Ограничение Telegram Bot API: start-параметр до 64 символов [A-Za-z0-9_-].
    */
-  createLinkCode() {
+  buildDeepLink(username, code) {
+    const cleanUser = String(username || "").replace(/^@/, "").trim();
+    const cleanCode = String(code || "").trim();
+    if (!/^[A-Za-z0-9_]{3,64}$/.test(cleanUser)) return "";
+    if (!/^[A-Za-z0-9_-]{8,58}$/.test(cleanCode)) return "";
+    return "https://t.me/" + cleanUser + "?start=link_" + cleanCode;
+  },
+
+  /**
+   * Одноразовый код привязки владельца (действует 15 минут).
+   * Поддерживает Telegram Deep Linking (?start=link_<code>) и ручную команду /link <code>.
+   */
+  createLinkCode(botUsername) {
     if (AIHubConfig.hasSecret("OWNER_ID")) {
-      return { alreadyLinked: true, code: null, expiresAt: null };
+      return {
+        alreadyLinked: true,
+        code: null,
+        deepLink: null,
+        deepLinkCommand: null,
+        linkCommand: null,
+        expiresAt: null
+      };
     }
     const code = Utilities.getUuid();
     const expiresAt = Date.now() + AIHUB_APP.TIMING.LINK_TTL_MS;
+    const username = String(botUsername || AIHubConfig.get("TG_BOT_USERNAME", "")).replace(/^@/, "").trim();
+    const deepLink = this.buildDeepLink(username, code);
+    const deepLinkCommand = "/start link_" + code;
+    const linkCommand = "/link " + code;
+
     AIHubConfig.set("LINK_CODE", code);
     AIHubConfig.set("LINK_EXPIRES", expiresAt);
-    // Намеренно выводим инструкцию с одноразовым кодом только при явном вызове владельцем
-    console.log("Одноразовая команда привязки (действует 15 минут): /link " + code);
-    return { alreadyLinked: false, code: code, expiresAt: expiresAt };
+    // Намеренно выводим одноразовую ссылку/команду только при явном вызове владельцем
+    console.log(
+      deepLink
+        ? ("Одноразовая ссылка привязки (действует 15 минут): " + deepLink + " (резерв: " + linkCommand + ")")
+        : ("Одноразовая команда привязки (действует 15 минут): " + deepLinkCommand + " или " + linkCommand)
+    );
+    return {
+      alreadyLinked: false,
+      code: code,
+      deepLink: deepLink || null,
+      deepLinkCommand: deepLinkCommand,
+      linkCommand: linkCommand,
+      expiresAt: expiresAt
+    };
   },
 
   /**
@@ -263,13 +299,19 @@ const AIHubSecurity = {
       return { linked: false, reason: "expired" };
     }
     const text = String(message.text || "").trim();
-    if (!this.constantTimeEqual(text, "/link " + code)) {
+    const matchesDeepLink = this.constantTimeEqual(text, "/start link_" + code);
+    const matchesLegacy = this.constantTimeEqual(text, "/link " + code);
+    if (!(matchesDeepLink | matchesLegacy)) {
       return { linked: false, reason: "mismatch" };
     }
     AIHubConfig.set("OWNER_ID", String(message.from.id));
     AIHubConfig.del("LINK_CODE");
     AIHubConfig.del("LINK_EXPIRES");
-    return { linked: true, ownerId: String(message.from.id) };
+    return {
+      linked: true,
+      ownerId: String(message.from.id),
+      method: matchesDeepLink ? "deep_link" : "command"
+    };
   },
 
   /**

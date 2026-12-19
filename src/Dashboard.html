@@ -311,7 +311,7 @@
 
         var tgOk = state.secretsConfigured && state.secretsConfigured.botToken;
         var ownerOk = state.secretsConfigured && state.secretsConfigured.ownerLinked;
-        byId("stTg").textContent = tgOk ? (ownerOk ? "Подключён" : "Ждёт /link") : "Не настроен";
+        byId("stTg").textContent = tgOk ? (ownerOk ? "Подключён" : "Ждёт привязки") : "Не настроен";
         byId("stTg").className = "value " + (tgOk ? (ownerOk ? "ok" : "warn") : "err");
         byId("stPoll").textContent = "Последний опрос: " + (state.lastPollAt ? state.lastPollAt.slice(0, 19).replace("T", " ") : "—");
 
