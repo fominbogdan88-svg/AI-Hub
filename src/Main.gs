@@ -75,6 +75,12 @@ const AIHubMain = {
     else if (cmd === "/pending") AIHubTelegram.send(this.formatPendingStatus());
     else if (cmd === "/models") AIHubTelegram.send(AIHubArena.formatModelsList());
     else if (cmd === "/model_status") AIHubTelegram.send(AIHubArena.formatModelStatus());
+    else if (cmd === "/cloud") AIHubTelegram.send(AIHubCloudSafety.formatMenu(), AIHubKeyboard.cloudMenu());
+    else if (cmd === "/cloud_status") AIHubTelegram.send(AIHubCloudSafety.formatStatus(), AIHubKeyboard.cloudMenu());
+    else if (cmd === "/cloud_limits") AIHubTelegram.send(AIHubCloudSafety.formatLimits());
+    else if (cmd === "/cloud_usage") AIHubTelegram.send(AIHubCloudSafety.formatUsage());
+    else if (cmd === "/cloud_off") AIHubTelegram.send(AIHubCloudSafety.disable().message);
+    else if (cmd === "/cloud_stop") AIHubTelegram.send(AIHubCloudSafety.emergencyStop().message);
     else if (cmd === "/stats") AIHubTelegram.send(AIHubStats.formatTelegram());
     else if (cmd === "/help") AIHubTelegram.send(AIHubMiniApp.formatHelp(), AIHubKeyboard.main());
     else {
@@ -447,6 +453,16 @@ const AIHubMain = {
   handleCallback(data) {
     const parts = String(data || "").split(":");
     const kind = parts[0];
+
+    if (kind === "cloud") {
+      const action = parts[1];
+      if (action === "status") { AIHubTelegram.send(AIHubCloudSafety.formatStatus(), AIHubKeyboard.cloudMenu()); return; }
+      if (action === "limits") { AIHubTelegram.send(AIHubCloudSafety.formatLimits()); return; }
+      if (action === "usage") { AIHubTelegram.send(AIHubCloudSafety.formatUsage()); return; }
+      if (action === "off") { AIHubTelegram.send(AIHubCloudSafety.disable().message); return; }
+      if (action === "stop") { AIHubTelegram.send(AIHubCloudSafety.emergencyStop().message); return; }
+      return;
+    }
 
     if (kind === "mdl") {
       if (parts[1] === "cancel") {
@@ -1083,6 +1099,36 @@ const AIHubMain = {
       AIHubArena.selectModel("study", "arena-auto");
       AIHubArena.selectModel("chat", "arena-auto");
       AIHubTelegram.send("✅ Установлена модель Arena: arena-auto (в ответах сервер возвращает arena-router).\nПроверьте тарифы: /pricing");
+      return;
+    }
+    if (text === "/cloud") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.formatMenu(), AIHubKeyboard.cloudMenu());
+      return;
+    }
+    if (text === "/cloud_status") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.formatStatus(), AIHubKeyboard.cloudMenu());
+      return;
+    }
+    if (text === "/cloud_limits") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.formatLimits());
+      return;
+    }
+    if (text === "/cloud_usage") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.formatUsage());
+      return;
+    }
+    if (text === "/cloud_off") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.disable().message);
+      return;
+    }
+    if (text === "/cloud_stop") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.emergencyStop().message);
       return;
     }
     if (text === "/today" || text === "📆 Сегодня") {

@@ -1,5 +1,13 @@
 # Журнал изменений (CHANGELOG)
 
+## [2.2.0-rc2] — 2026-12-20 — GigaChat Connection Engine & Cloud Safety
+*Промежуточный релиз — живая v2.1.0 не изменяется; облачный мост не активируется автоматически.*
+### Добавлено
+- **Приватный клиент подключения GigaChat (`cloud/gigachat/`, `dist/AI-Hub-Giga-Check.zip`):** OAuth (`POST /api/v2/oauth`), `GET /v1/models`, `GET /v1/balance`, строгий TLS 1.2+, проверка `Retry-After`, отказ от `3xx`-редиректов, сброс кеша при смене ключа/scope, пауза после ошибок, общий дедлайн `MAX_TOTAL_SECONDS=30`, одноразовый refresh на `401`, полное отсутствие методов генерации. Сборщик `scripts/build_giga_check.py` (`npm run build:giga-check`, `npm run test:giga-check`, 14/14 Python-тестов).
+- **Защита облачных расходов (`src/CloudSafety.gs`):** выключена по умолчанию (`enabled: false`), лимиты `100/день`, `2000/месяц`, `allowedUntil` без хардкода личной даты гранта, пауза 10 мин после 3 ошибок, `operationId`/`configId` идемпотентность, отсутствие вложенных `LockService`, аварийная остановка + подтверждаемое снятие блокировки (оставляя `enabled: false`).
+- **Telegram и Dashboard:** локальные команды `/cloud`, `/cloud_status`, `/cloud_limits`, `/cloud_usage`, `/cloud_off`, `/cloud_stop` + inline-меню + вкладка **☁️ Облако** в `Dashboard.html` (`dash_cloud*`).
+- **Документация и тесты:** `docs/GIGACHAT_CONNECTION.md`, `docs/CLOUD_SAFETY.md`, `docs/YANDEX_CLOUD_FREE_TIER.md`, `docs/GIGACHAT_FREEMIUM.md`, обновлены `docs/CLOUD_DIAGNOSTICS.md`, `SECURITY.md`, `docs/UPDATE.md`; добавлен `tests/cloud_safety.test.js` (54/54 JS-теста, 14/14 `cloud/gigachat`, 15/15 `cloud/diagnostics`, 6/6 `cloud/miniapp`).
+
 ## [2.2.0-rc1] — 2026-12-20 — Cloud Bridge Diagnostics & GigaChat Packages Foundation
 *Промежуточный релиз — живая v2.1.0 не изменяется до фактической проверки Yandex Cloud.*
 ### Добавлено

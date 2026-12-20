@@ -169,6 +169,7 @@ const AIHubDashboard = {
       calendars: calendars.map(c => ({ id: c.id, name: c.name })),
       advancedCalendarApi: AIHubCalendar.hasAdvancedApi(),
       sheetConnected: AIHubStorage.isSheetAvailable(),
+      cloudSafety: typeof AIHubCloudSafety !== "undefined" ? AIHubCloudSafety.status() : null,
       stats: stats,
       lastPollAt: AIHubConfig.get("LAST_POLL_AT", ""),
       lastSyncAt: AIHubConfig.get("LAST_SYNC_AT", ""),
@@ -730,4 +731,48 @@ function dash_disableMiniApp() {
   }
   AIHubStorage.logAction("miniapp_disable", "Mini App отключено, обычная клавиатура восстановлена.", "ok");
   return { ok: true, miniApp: AIHubMiniApp.statusInfo() };
+}
+
+function dash_getCloudSafetyState() {
+  return AIHubCloudSafety.status();
+}
+
+function dash_cloudSetEnabled(enabled, allowedUntil, confirmed) {
+  if (enabled === true && confirmed !== true) {
+    return { ok: false, error: "Требуется подтверждение владельца." };
+  }
+  const res = AIHubCloudSafety.setEnabled(Boolean(enabled), {
+    ownerConfirmed: confirmed === true,
+    allowedUntil: allowedUntil || ""
+  });
+  if (res.ok) {
+    AIHubStorage.logAction("cloud_safety_toggle", enabled ? "Защита GAS→Cloud разрешена владельцем." : "Обращения к облаку отключены.", "ok");
+  }
+  return Object.assign({}, res, { cloudSafety: AIHubCloudSafety.status() });
+}
+
+function dash_cloudUpdateLimits(dailyLimit, monthlyLimit, allowedUntil, confirmed, configId) {
+  const res = AIHubCloudSafety.updateLimits(
+    {
+      dailyLimit: Number(dailyLimit),
+      monthlyLimit: Number(monthlyLimit),
+      allowedUntil: allowedUntil || ""
+    },
+    { ownerConfirmed: confirmed === true, configId: configId || "" }
+  );
+  return Object.assign({}, res, { cloudSafety: AIHubCloudSafety.status() });
+}
+
+function dash_cloudEmergencyStop() {
+  const res = AIHubCloudSafety.emergencyStop();
+  AIHubStorage.logAction("cloud_emergency_stop", "Аварийная остановка облака активирована.", "warn");
+  return Object.assign({}, res, { cloudSafety: AIHubCloudSafety.status() });
+}
+
+function dash_cloudRecoverStop(confirmed) {
+  const res = AIHubCloudSafety.recoverEmergencyStop({ ownerConfirmed: confirmed === true });
+  if (res.ok) {
+    AIHubStorage.logAction("cloud_emergency_recover", "Аварийная блокировка снята (облако остаётся выключенным).", "ok");
+  }
+  return Object.assign({}, res, { cloudSafety: AIHubCloudSafety.status() });
 }

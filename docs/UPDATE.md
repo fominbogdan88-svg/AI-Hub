@@ -1,3 +1,11 @@
+# Обновление AI Hub v2.2.0-rc2 (Cloud Bridge — подготовка)
+
+**Внимание:** не обновляйте рабочий бот v2.1.0, пока не пройдены облачные проверки Этапа 1 (`dist/AI-Hub-Network-Test.zip`) и Этапа 2 (`dist/AI-Hub-Giga-Check.zip`). Все новые флаги (`GIGA_PACKAGES_ENABLED`, `GIGA_RELAY_ENABLED`, `CloudSafety.enabled`) по умолчанию **выключены**, поэтому сборка `dist/AI-Hub-Standalone.gs` (36 модулей) полностью совместима с v2.1.0 и сохраняет все настройки, ключи, календари, статистику и историю.
+
+См. инструкции: `docs/CLOUD_DIAGNOSTICS.md`, `docs/GIGACHAT_CONNECTION.md`, `docs/CLOUD_SAFETY.md`, `docs/YANDEX_CLOUD_FREE_TIER.md`.
+
+---
+
 # Обновление существующей установки AI Hub до v2.1.0 (Smart Intent & Calendar Engine)
 
 Обновление с **v1.2.x / v1.5.0 / v2.0.0** выполняется **без потери API-ключей, `Script Properties`, привязки Telegram, выбранных календарей, статистики, истории и лимитов**.

@@ -33,6 +33,7 @@ const MODULE_ORDER = [
   'GigaChat.gs',
   'GigaChatPackages.gs',
   'GigaModelRouter.gs',
+  'CloudSafety.gs',
   'Arena.gs',
   'FinanceLocalEngine.gs',
   'SmartIntent.gs',

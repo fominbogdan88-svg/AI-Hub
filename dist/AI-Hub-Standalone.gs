@@ -1,7 +1,7 @@
 /**
  * AI Hub v2.1.0 — Standalone-сборка ОДНИМ ФАЙЛОМ для Google Apps Script (V8)
  *
- * Содержит ВСЕ 35 модулей src/*.gs, а также встроенные src/Setup.html и src/Dashboard.html.
+ * Содержит ВСЕ 36 модулей src/*.gs, а также встроенные src/Setup.html и src/Dashboard.html.
  * Просто вставьте весь этот файл в Code.gs вашего проекта Apps Script (отдельные HTML-файлы
  * создавать не нужно!).
  *
@@ -16,7 +16,7 @@
 
 const AIHUB_EMBEDDED_HTML = {
   setup: "<!DOCTYPE html>\n<html lang=\"ru\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>AI Hub — Мастер настройки</title>\n  <style>\n    :root {\n      --bg: #0D1117;\n      --card: #161B22;\n      --card-elevated: #1C2128;\n      --border: #30363D;\n      --text: #E6EDF3;\n      --muted: #8B949E;\n      --blue: #58A6FF;\n      --green: #3FB950;\n      --amber: #D29922;\n      --red: #F85149;\n      --radius: 16px;\n    }\n\n    * { box-sizing: border-box; }\n\n    body {\n      margin: 0;\n      padding: 20px;\n      background: var(--bg);\n      color: var(--text);\n      font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Inter, sans-serif;\n      font-size: 14px;\n      line-height: 1.5;\n    }\n\n    .shell {\n      max-width: 520px;\n      margin: 0 auto;\n    }\n\n    .hero {\n      text-align: center;\n      margin-bottom: 18px;\n    }\n\n    .brand {\n      font-size: 22px;\n      font-weight: 700;\n      letter-spacing: 0.08em;\n      color: var(--text);\n    }\n\n    .brand span { color: var(--blue); }\n\n    .subtitle {\n      color: var(--muted);\n      font-size: 13px;\n      margin-top: 4px;\n    }\n\n    .stepper {\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      gap: 6px;\n      margin: 16px 0 20px;\n    }\n\n    .dot {\n      width: 10px;\n      height: 10px;\n      border-radius: 50%;\n      background: var(--border);\n      transition: background 0.25s, transform 0.25s;\n    }\n\n    .dot.active { background: var(--blue); transform: scale(1.2); }\n    .dot.done { background: var(--green); }\n    .line { width: 32px; height: 2px; background: var(--border); }\n\n    .card {\n      background: var(--card);\n      border: 1px solid var(--border);\n      border-radius: var(--radius);\n      padding: 18px;\n      margin-bottom: 14px;\n      transition: border-color 0.2s;\n    }\n\n    .card:hover { border-color: #484F58; }\n\n    .step-title {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      font-size: 15px;\n      font-weight: 600;\n      margin: 0 0 12px;\n    }\n\n    .badge {\n      font-size: 11px;\n      padding: 3px 8px;\n      border-radius: 999px;\n      background: #21262D;\n      color: var(--muted);\n      font-weight: 500;\n    }\n\n    .badge.ok { background: rgba(63, 185, 80, 0.16); color: var(--green); }\n    .badge.warn { background: rgba(210, 153, 34, 0.16); color: var(--amber); }\n\n    label {\n      display: block;\n      font-size: 12px;\n      color: var(--muted);\n      margin: 10px 0 4px;\n    }\n\n    input[type=\"text\"],\n    input[type=\"password\"],\n    input[type=\"number\"],\n    select {\n      width: 100%;\n      padding: 10px 12px;\n      background: var(--bg);\n      color: var(--text);\n      border: 1px solid var(--border);\n      border-radius: 10px;\n      font-size: 13px;\n      outline: none;\n      transition: border-color 0.2s;\n    }\n\n    input:focus, select:focus { border-color: var(--blue); }\n\n    .row {\n      display: grid;\n      grid-template-columns: 1fr 1fr;\n      gap: 10px;\n    }\n\n    .btn {\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 6px;\n      width: 100%;\n      margin-top: 10px;\n      padding: 10px 14px;\n      border-radius: 10px;\n      border: 1px solid var(--border);\n      background: var(--card-elevated);\n      color: var(--text);\n      font-size: 13px;\n      font-weight: 600;\n      cursor: pointer;\n      transition: background 0.2s, border-color 0.2s, opacity 0.2s;\n    }\n\n    .btn:hover { border-color: var(--blue); background: #21262D; }\n    .btn:disabled { opacity: 0.55; cursor: not-allowed; }\n\n    .btn-primary {\n      background: linear-gradient(135deg, #238636, #2EA043);\n      border-color: rgba(63, 185, 80, 0.5);\n      color: #FFFFFF;\n      padding: 13px 16px;\n      font-size: 14px;\n    }\n\n    .btn-primary:hover {\n      background: linear-gradient(135deg, #2EA043, #3FB950);\n      border-color: var(--green);\n    }\n\n    .btn-secondary {\n      background: rgba(88, 166, 255, 0.12);\n      border-color: rgba(88, 166, 255, 0.4);\n      color: var(--blue);\n    }\n\n    .status {\n      margin-top: 8px;\n      font-size: 12px;\n      padding: 8px 10px;\n      border-radius: 10px;\n      display: none;\n      white-space: pre-wrap;\n    }\n\n    .status.show { display: block; }\n    .status.ok { background: rgba(63, 185, 80, 0.12); color: var(--green); border: 1px solid rgba(63, 185, 80, 0.3); }\n    .status.err { background: rgba(248, 81, 73, 0.12); color: var(--red); border: 1px solid rgba(248, 81, 73, 0.3); }\n    .status.warn { background: rgba(210, 153, 34, 0.12); color: var(--amber); border: 1px solid rgba(210, 153, 34, 0.3); }\n\n    .check-row {\n      display: flex;\n      align-items: center;\n      gap: 10px;\n      padding: 6px 0;\n      font-size: 13px;\n      cursor: pointer;\n    }\n\n    .check-row input { width: 16px; height: 16px; accent-color: var(--green); }\n\n    .cal-list {\n      margin-top: 8px;\n      padding: 8px 10px;\n      background: var(--bg);\n      border: 1px solid var(--border);\n      border-radius: 10px;\n      max-height: 150px;\n      overflow-y: auto;\n    }\n\n    .hint {\n      font-size: 11px;\n      color: var(--muted);\n      margin-top: 5px;\n    }\n\n    .arena-box {\n      margin-top: 10px;\n      padding-top: 10px;\n      border-top: 1px solid var(--border);\n    }\n\n    .hidden { display: none; }\n\n    .result-code {\n      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n      background: var(--bg);\n      border: 1px solid var(--border);\n      border-radius: 8px;\n      padding: 8px 10px;\n      margin-top: 8px;\n      color: var(--blue);\n      user-select: all;\n      font-size: 12px;\n      word-break: break-all;\n    }\n\n    .deep-link {\n      display: inline-block;\n      margin-bottom: 6px;\n      color: var(--green);\n      font-weight: 600;\n      text-decoration: underline;\n    }\n\n    @media (max-width: 480px) {\n      .row { grid-template-columns: 1fr; }\n      body { padding: 12px; }\n    }\n  </style>\n</head>\n<body>\n  <div class=\"shell\">\n    <div class=\"hero\">\n      <div class=\"brand\"><span>◈</span> AI HUB</div>\n      <div class=\"subtitle\">Персональный ИИ-ассистент · Мастер настройки</div>\n      <div class=\"stepper\">\n        <div class=\"dot active\" id=\"dot1\"></div><div class=\"line\"></div>\n        <div class=\"dot\" id=\"dot2\"></div><div class=\"line\"></div>\n        <div class=\"dot\" id=\"dot3\"></div><div class=\"line\"></div>\n        <div class=\"dot\" id=\"dot4\"></div>\n      </div>\n    </div>\n\n    <!-- 01. Telegram -->\n    <section class=\"card\">\n      <h2 class=\"step-title\">\n        <span>01. Telegram</span>\n        <span class=\"badge\" id=\"tgBadge\">Не задан</span>\n      </h2>\n      <label for=\"botToken\">Токен Telegram-бота (оставьте пустым, чтобы сохранить текущий)</label>\n      <input type=\"password\" id=\"botToken\" placeholder=\"123456789:AA...\" autocomplete=\"off\">\n      <div class=\"hint\">Секрет хранится только в Script Properties и никогда не возвращается в браузер.</div>\n      <button class=\"btn btn-secondary\" type=\"button\" id=\"btnTestTg\">Проверить Telegram</button>\n      <button class=\"btn\" type=\"button\" id=\"btnBindTg\">Привязать Telegram</button>\n      <div class=\"status\" id=\"tgStatus\"></div>\n      <div class=\"result-code hidden\" id=\"tgLinkBox\"></div>\n    </section>\n\n    <!-- 02. Нейросети -->\n    <section class=\"card\">\n      <h2 class=\"step-title\">\n        <span>02. Нейросети</span>\n        <span class=\"badge ok\">GigaChat по умолчанию</span>\n      </h2>\n\n      <label for=\"gigaAuth\">GigaChat Authorization Key (без префикса Basic)</label>\n      <input type=\"password\" id=\"gigaAuth\" placeholder=\"Опционально для запуска календаря\" autocomplete=\"off\">\n\n      <label for=\"gigaModel\">Модель GigaChat</label>\n      <input type=\"text\" id=\"gigaModel\" value=\"GigaChat\">\n\n      <div class=\"row\">\n        <div>\n          <label for=\"gigaDailyLimit\">Дневной лимит токенов</label>\n          <input type=\"number\" id=\"gigaDailyLimit\" min=\"100\" value=\"3000\">\n        </div>\n        <div>\n          <label for=\"gigaMonthlyLimit\">Месячный лимит токенов</label>\n          <input type=\"number\" id=\"gigaMonthlyLimit\" min=\"100\" value=\"60000\">\n        </div>\n      </div>\n\n      <label for=\"gigaBaseUrl\">URL GigaChat API (официальный)</label>\n      <input type=\"text\" id=\"gigaBaseUrl\" value=\"https://api.giga.chat\">\n      <div class=\"hint\">Legacy gigachat.devices.sberbank.ru отключается после 24.12.2026.</div>\n\n      <button class=\"btn btn-secondary\" type=\"button\" id=\"btnTestGiga\">Проверить GigaChat</button>\n      <div class=\"status\" id=\"gigaStatus\"></div>\n\n      <div class=\"arena-box\">\n        <label class=\"check-row\">\n          <input type=\"checkbox\" id=\"arenaEnabled\">\n          <span>Подключить Arena API (необязательно, может расходовать баланс)</span>\n        </label>\n        <div id=\"arenaFields\" class=\"hidden\">\n          <label for=\"arenaKey\">Arena API Key</label>\n          <input type=\"password\" id=\"arenaKey\" placeholder=\"Оставьте пустым, чтобы не менять\" autocomplete=\"off\">\n\n          <label for=\"arenaUrl\">Официальный Arena API URL</label>\n          <input type=\"text\" id=\"arenaUrl\" value=\"https://api.arena.ai/v1/chat/completions\">\n\n          <div class=\"row\">\n            <div>\n              <label for=\"arenaCodeModel\">Модель (Код)</label>\n              <input type=\"text\" id=\"arenaCodeModel\" value=\"gpt-6.3-astra-medium\">\n            </div>\n            <div>\n              <label for=\"arenaStudyModel\">Модель (Учёба)</label>\n              <input type=\"text\" id=\"arenaStudyModel\" value=\"gpt-6.1-terra-low\">\n            </div>\n          </div>\n\n          <div class=\"row\">\n            <div>\n              <label for=\"arenaChatModel\">Модель (Общение)</label>\n              <input type=\"text\" id=\"arenaChatModel\" value=\"arena-auto\">\n            </div>\n            <div>\n              <label for=\"arenaDailyLimit\">Дневной лимит Arena</label>\n              <input type=\"number\" id=\"arenaDailyLimit\" min=\"100\" value=\"10000\">\n            </div>\n          </div>\n\n          <div class=\"hint\">Проверка использует GET /v1/models (без платной генерации). Автоперехода на Arena нет.</div>\n          <button class=\"btn btn-secondary\" type=\"button\" id=\"btnTestArena\">Проверить Arena API</button>\n          <div class=\"status\" id=\"arenaStatus\"></div>\n        </div>\n      </div>\n    </section>\n\n    <!-- 03. Google Calendar -->\n    <section class=\"card\">\n      <h2 class=\"step-title\">\n        <span>03. Google Calendar</span>\n        <span class=\"badge\" id=\"calBadge\">0 выбрано</span>\n      </h2>\n      <label for=\"timezone\">Часовой пояс</label>\n      <input type=\"text\" id=\"timezone\" value=\"Asia/Krasnoyarsk\">\n      <button class=\"btn btn-secondary\" type=\"button\" id=\"btnConnectCal\">Подключить Google Calendar</button>\n      <button class=\"btn\" type=\"button\" id=\"btnLoadCal\">Загрузить календари</button>\n      <div class=\"status\" id=\"calStatus\"></div>\n      <div class=\"cal-list\" id=\"calList\">\n        <div class=\"hint\">Нажмите «Подключить Google Calendar» (автопоиск: Биология, Русский, Учёба, Химия) или «Загрузить календари» для ручного выбора.</div>\n      </div>\n    </section>\n\n    <!-- 04. Безопасность и хранение -->\n    <section class=\"card\">\n      <h2 class=\"step-title\"><span>04. Безопасность</span></h2>\n      <label class=\"check-row\">\n        <input type=\"checkbox\" id=\"confirmChanges\" checked disabled>\n        <span>Обязательно подтверждать все изменения календаря</span>\n      </label>\n      <label class=\"check-row\">\n        <input type=\"checkbox\" id=\"calendarWrite\">\n        <span>Разрешить изменение календаря (по умолчанию только чтение)</span>\n      </label>\n      <label class=\"check-row\">\n        <input type=\"checkbox\" id=\"historyEnabled\">\n        <span>Сохранять историю переписки в приватной Google Таблице</span>\n      </label>\n      <label class=\"check-row\">\n        <input type=\"checkbox\" id=\"autoRoute\" checked>\n        <span>Автоматическая маршрутизация запросов</span>\n      </label>\n    </section>\n\n    <button class=\"btn btn-primary\" type=\"button\" id=\"btnInstall\">Установить приложение</button>\n    <button class=\"btn\" type=\"button\" id=\"btnDiag\">Запустить диагностику</button>\n    <div class=\"status\" id=\"mainStatus\"></div>\n    <div class=\"result-code hidden\" id=\"linkBox\"></div>\n  </div>\n\n  <script>\n    (function () {\n      var selectedCalIds = [];\n\n      function byId(id) { return document.getElementById(id); }\n\n      function setStatus(id, kind, text) {\n        var el = byId(id);\n        el.className = \"status show \" + kind;\n        el.textContent = text;\n      }\n\n      function setBadge(id, text, kind) {\n        var el = byId(id);\n        el.textContent = text;\n        el.className = \"badge\" + (kind ? \" \" + kind : \"\");\n      }\n\n      function renderCalendars(items) {\n        var box = byId(\"calList\");\n        box.textContent = \"\";\n        if (!items || !items.length) {\n          var empty = document.createElement(\"div\");\n          empty.className = \"hint\";\n          empty.textContent = \"Календари не найдены.\";\n          box.appendChild(empty);\n          return;\n        }\n        items.forEach(function (cal) {\n          var row = document.createElement(\"label\");\n          row.className = \"check-row\";\n          var cb = document.createElement(\"input\");\n          cb.type = \"checkbox\";\n          cb.value = cal.id;\n          cb.checked = cal.selected || (selectedCalIds.length === 0 && cal.recommended);\n          cb.addEventListener(\"change\", updateCalBadge);\n          var span = document.createElement(\"span\");\n          span.textContent = cal.name + (cal.primary ? \" (основной)\" : \"\");\n          row.appendChild(cb);\n          row.appendChild(span);\n          box.appendChild(row);\n        });\n        updateCalBadge();\n      }\n\n      function getCheckedCalendarIds() {\n        var inputs = byId(\"calList\").querySelectorAll(\"input[type='checkbox']\");\n        var ids = [];\n        for (var i = 0; i < inputs.length; i++) {\n          if (inputs[i].checked) ids.push(inputs[i].value);\n        }\n        return ids;\n      }\n\n      function updateCalBadge() {\n        var count = getCheckedCalendarIds().length;\n        setBadge(\"calBadge\", count + \" выбрано\", count > 0 ? \"ok\" : \"\");\n        if (count > 0) byId(\"dot3\").classList.add(\"done\");\n      }\n\n      function renderLinkBox(targetId, info) {\n        var box = byId(targetId);\n        box.textContent = \"\";\n        if (!info || (!info.linkUrl && !info.deepLink && !info.linkCommand)) {\n          box.classList.add(\"hidden\");\n          return;\n        }\n        var url = info.deepLink || info.linkUrl || \"\";\n        if (url && url.indexOf(\"https://t.me/\") === 0) {\n          var a = document.createElement(\"a\");\n          a.className = \"deep-link\";\n          a.href = url;\n          a.target = \"_blank\";\n          a.rel = \"noopener noreferrer\";\n          a.textContent = \"Открыть бота и подтвердить привязку (Deep Link, 15 мин)\";\n          box.appendChild(a);\n          box.appendChild(document.createElement(\"br\"));\n          var urlLine = document.createElement(\"div\");\n          urlLine.textContent = url;\n          box.appendChild(urlLine);\n        }\n        if (info.deepLinkCommand) {\n          var dlCmd = document.createElement(\"div\");\n          dlCmd.className = \"hint\";\n          dlCmd.textContent = \"Команда Deep Link: \" + info.deepLinkCommand;\n          box.appendChild(dlCmd);\n        }\n        if (info.linkCommand) {\n          var fb = document.createElement(\"div\");\n          fb.className = \"hint\";\n          fb.textContent = \"Резервная команда (если Deep Link не открылся): \" + info.linkCommand;\n          box.appendChild(fb);\n        }\n        if (targetId === \"tgLinkBox\") {\n          var checkBtn = document.createElement(\"button\");\n          checkBtn.type = \"button\";\n          checkBtn.className = \"btn\";\n          checkBtn.textContent = \"Проверить статус привязки\";\n          checkBtn.addEventListener(\"click\", function () {\n            checkBtn.disabled = true;\n            google.script.run\n              .withSuccessHandler(function (state) {\n                checkBtn.disabled = false;\n                applyState(state);\n                if (state && state.secretsConfigured && state.secretsConfigured.ownerLinked) {\n                  setStatus(\"tgStatus\", \"ok\", \"✅ Владелец успешно привязан! Доступ открыт только в личном чате.\");\n                  box.classList.add(\"hidden\");\n                } else {\n                  setStatus(\"tgStatus\", \"warn\", \"Пока не привязано. Откройте ссылку выше, нажмите Start и подождите до 1 минуты.\");\n                }\n              })\n              .withFailureHandler(function () {\n                checkBtn.disabled = false;\n              })\n              .setup_getState();\n          });\n          box.appendChild(checkBtn);\n        }\n        box.classList.remove(\"hidden\");\n      }\n\n      function applyState(state) {\n        if (!state) return;\n        byId(\"timezone\").value = state.timezone || \"Asia/Krasnoyarsk\";\n        byId(\"gigaModel\").value = state.gigaModel || \"GigaChat\";\n        byId(\"gigaDailyLimit\").value = state.gigaDailyLimit || 3000;\n        byId(\"gigaMonthlyLimit\").value = state.gigaMonthlyLimit || 60000;\n        byId(\"gigaBaseUrl\").value = state.gigaBaseUrl || \"https://api.giga.chat\";\n        byId(\"arenaEnabled\").checked = Boolean(state.arenaEnabled);\n        byId(\"arenaFields\").classList.toggle(\"hidden\", !state.arenaEnabled);\n        byId(\"arenaUrl\").value = state.arenaUrl || \"https://api.arena.ai/v1/chat/completions\";\n        byId(\"arenaCodeModel\").value = state.arenaCodeModel || \"\";\n        byId(\"arenaStudyModel\").value = state.arenaStudyModel || \"\";\n        byId(\"arenaChatModel\").value = state.arenaChatModel || \"\";\n        byId(\"arenaDailyLimit\").value = state.arenaDailyLimit || 10000;\n        byId(\"confirmChanges\").checked = true;\n        byId(\"calendarWrite\").checked = Boolean(state.calendarWrite);\n        byId(\"historyEnabled\").checked = Boolean(state.historyEnabled);\n        byId(\"autoRoute\").checked = Boolean(state.autoRoute);\n\n        if (state.secretsConfigured && state.secretsConfigured.botToken) {\n          if (state.secretsConfigured.ownerLinked) {\n            setBadge(\"tgBadge\", state.botUsername ? (\"Привязан · @\" + state.botUsername) : \"Привязан\", \"ok\");\n          } else {\n            setBadge(\"tgBadge\", state.botUsername ? (\"@\" + state.botUsername + \" · ждёт привязки\") : \"Сохранён\", \"warn\");\n          }\n          byId(\"dot1\").classList.add(\"done\");\n        }\n        if (state.secretsConfigured && state.secretsConfigured.gigaAuth) {\n          byId(\"dot2\").classList.add(\"done\");\n        }\n        selectedCalIds = (state.calendars || []).map(function (c) { return c.id; });\n        if (selectedCalIds.length) {\n          setBadge(\"calBadge\", selectedCalIds.length + \" выбрано\", \"ok\");\n          byId(\"dot3\").classList.add(\"done\");\n        }\n      }\n\n      byId(\"arenaEnabled\").addEventListener(\"change\", function () {\n        byId(\"arenaFields\").classList.toggle(\"hidden\", !this.checked);\n      });\n\n      byId(\"btnTestTg\").addEventListener(\"click\", function () {\n        var btn = this;\n        btn.disabled = true;\n        setStatus(\"tgStatus\", \"warn\", \"Проверяю Telegram Bot API...\");\n        google.script.run\n          .withSuccessHandler(function (res) {\n            btn.disabled = false;\n            if (res && res.ok) {\n              var msg = \"🟢 Telegram подключён: @\" + res.username;\n              if (res.webhookWarning) msg += \"\\n⚠️ \" + res.webhookWarning;\n              setStatus(\"tgStatus\", res.webhookWarning ? \"warn\" : \"ok\", msg);\n              setBadge(\"tgBadge\", \"@\" + res.username, res.webhookWarning ? \"warn\" : \"ok\");\n              byId(\"dot1\").classList.add(\"done\");\n            } else {\n              setStatus(\"tgStatus\", \"err\", \"❌ \" + (res ? res.error : \"Ошибка проверки.\"));\n            }\n          })\n          .withFailureHandler(function (err) {\n            btn.disabled = false;\n            setStatus(\"tgStatus\", \"err\", \"❌ \" + (err && err.message ? err.message : \"Ошибка вызова.\"));\n          })\n          .setup_testTelegram(byId(\"botToken\").value.trim());\n      });\n\n      byId(\"btnBindTg\").addEventListener(\"click\", function () {\n        var btn = this;\n        btn.disabled = true;\n        setStatus(\"tgStatus\", \"warn\", \"Готовлю одноразовую Deep Link ссылку...\");\n        google.script.run\n          .withSuccessHandler(function (res) {\n            btn.disabled = false;\n            byId(\"botToken\").value = \"\";\n            if (!res || !res.ok) {\n              setStatus(\"tgStatus\", \"err\", \"❌ \" + (res ? res.error : \"Не удалось создать ссылку привязки.\"));\n              return;\n            }\n            if (res.state) applyState(res.state);\n            if (res.alreadyLinked) {\n              setStatus(\"tgStatus\", \"ok\", \"✅ Владелец уже привязан. Посторонние чаты игнорируются.\");\n              byId(\"tgLinkBox\").classList.add(\"hidden\");\n              return;\n            }\n            var msg = \"🔗 Ссылка создана (действует 15 мин, одноразовая).\";\n            if (!res.triggersActive) {\n              msg += \"\\n⚠️ Сначала нажмите «Установить приложение», чтобы бот начал получать сообщения (до 1 мин задержки).\";\n            } else {\n              msg += \" Откройте ссылку ниже и нажмите Start в личном чате.\";\n            }\n            setStatus(\"tgStatus\", res.triggersActive ? \"ok\" : \"warn\", msg);\n            renderLinkBox(\"tgLinkBox\", res);\n          })\n          .withFailureHandler(function (err) {\n            btn.disabled = false;\n            setStatus(\"tgStatus\", \"err\", \"❌ \" + (err && err.message ? err.message : \"Ошибка вызова.\"));\n          })\n          .setup_createTelegramLink(byId(\"botToken\").value.trim() || null);\n      });\n\n      byId(\"btnTestGiga\").addEventListener(\"click\", function () {\n        var btn = this;\n        btn.disabled = true;\n        setStatus(\"gigaStatus\", \"warn\", \"Проверяю GigaChat API...\");\n        google.script.run\n          .withSuccessHandler(function (res) {\n            btn.disabled = false;\n            if (res && res.ok) {\n              var msg = \"🟢 GigaChat подключён. Доступно моделей: \" + (res.models ? res.models.length : 0);\n              if (res.legacyWarning) msg += \"\\n⚠️ \" + res.legacyWarning;\n              setStatus(\"gigaStatus\", res.legacyWarning ? \"warn\" : \"ok\", msg);\n              byId(\"dot2\").classList.add(\"done\");\n            } else {\n              setStatus(\"gigaStatus\", \"err\", \"❌ \" + (res ? res.error : \"Ошибка GigaChat.\"));\n            }\n          })\n          .withFailureHandler(function (err) {\n            btn.disabled = false;\n            setStatus(\"gigaStatus\", \"err\", \"❌ \" + (err && err.message ? err.message : \"Ошибка вызова.\"));\n          })\n          .setup_testGigaChat(byId(\"gigaAuth\").value.trim() || null);\n      });\n\n      byId(\"btnTestArena\").addEventListener(\"click\", function () {\n        var btn = this;\n        btn.disabled = true;\n        setStatus(\"arenaStatus\", \"warn\", \"Проверяю Arena API (GET /v1/models)...\");\n        google.script.run\n          .withSuccessHandler(function (res) {\n            btn.disabled = false;\n            if (res && res.ok) {\n              var msg = \"🔵 Arena API доступна (\" + res.models.length + \" моделей). \" + res.note;\n              if (res.warnings && res.warnings.length) msg += \"\\n⚠️ \" + res.warnings.join(\"\\n⚠️ \");\n              setStatus(\"arenaStatus\", res.warnings && res.warnings.length ? \"warn\" : \"ok\", msg);\n            } else {\n              setStatus(\"arenaStatus\", \"err\", \"❌ \" + (res ? res.error : \"Ошибка Arena API.\"));\n            }\n          })\n          .withFailureHandler(function (err) {\n            btn.disabled = false;\n            setStatus(\"arenaStatus\", \"err\", \"❌ \" + (err && err.message ? err.message : \"Ошибка вызова.\"));\n          })\n          .setup_testArena(byId(\"arenaKey\").value.trim() || null, byId(\"arenaUrl\").value.trim());\n      });\n\n      byId(\"btnConnectCal\").addEventListener(\"click\", function () {\n        var btn = this;\n        btn.disabled = true;\n        setStatus(\"calStatus\", \"warn\", \"Ищу календари Биология, Русский, Учёба, Химия...\");\n        google.script.run\n          .withSuccessHandler(function (res) {\n            btn.disabled = false;\n            if (!res || !res.ok) {\n              setStatus(\"calStatus\", \"err\", \"❌ \" + (res ? res.error : \"Ошибка подключения календарей.\"));\n              return;\n            }\n            if (res.state) applyState(res.state);\n            if (res.available) renderCalendars(res.available);\n            var lines = (res.report || []).map(function (r) {\n              if (r.status === \"found\") return \"✅ \" + r.name + \" — подключён\";\n              if (r.status === \"ambiguous\") return \"⚠️ \" + r.name + \" — найдено несколько (\" + r.count + \"), выберите вручную\";\n              return \"⚪ \" + r.name + \" — не найден\";\n            });\n            setStatus(\n              \"calStatus\",\n              res.selected && res.selected.length ? \"ok\" : \"warn\",\n              lines.join(\"\\n\") || \"Календари не найдены.\"\n            );\n          })\n          .withFailureHandler(function (err) {\n            btn.disabled = false;\n            setStatus(\"calStatus\", \"err\", \"❌ \" + (err && err.message ? err.message : \"Ошибка подключения.\"));\n          })\n          .setup_connectCalendars();\n      });\n\n      byId(\"btnLoadCal\").addEventListener(\"click\", function () {\n        var btn = this;\n        btn.disabled = true;\n        google.script.run\n          .withSuccessHandler(function (list) {\n            btn.disabled = false;\n            renderCalendars(list);\n          })\n          .withFailureHandler(function (err) {\n            btn.disabled = false;\n            setStatus(\"mainStatus\", \"err\", \"Ошибка загрузки календарей: \" + (err && err.message ? err.message : \"\"));\n          })\n          .setup_listCalendars();\n      });\n\n      byId(\"btnInstall\").addEventListener(\"click\", function () {\n        var btn = this;\n        btn.disabled = true;\n        setStatus(\"mainStatus\", \"warn\", \"Сохраняю настройки и устанавливаю триггеры...\");\n        var payload = {\n          botToken: byId(\"botToken\").value.trim(),\n          gigaAuth: byId(\"gigaAuth\").value.trim(),\n          gigaModel: byId(\"gigaModel\").value.trim(),\n          gigaBaseUrl: byId(\"gigaBaseUrl\").value.trim(),\n          gigaDailyLimit: Number(byId(\"gigaDailyLimit\").value),\n          gigaMonthlyLimit: Number(byId(\"gigaMonthlyLimit\").value),\n          arenaEnabled: byId(\"arenaEnabled\").checked,\n          arenaKey: byId(\"arenaKey\").value.trim(),\n          arenaUrl: byId(\"arenaUrl\").value.trim(),\n          arenaCodeModel: byId(\"arenaCodeModel\").value.trim(),\n          arenaStudyModel: byId(\"arenaStudyModel\").value.trim(),\n          arenaChatModel: byId(\"arenaChatModel\").value.trim(),\n          arenaDailyLimit: Number(byId(\"arenaDailyLimit\").value),\n          timezone: byId(\"timezone\").value.trim(),\n          calendarIds: getCheckedCalendarIds(),\n          confirmChanges: byId(\"confirmChanges\").checked,\n          calendarWrite: byId(\"calendarWrite\").checked,\n          historyEnabled: byId(\"historyEnabled\").checked,\n          autoRoute: byId(\"autoRoute\").checked\n        };\n        google.script.run\n          .withSuccessHandler(function (res) {\n            btn.disabled = false;\n            byId(\"botToken\").value = \"\";\n            byId(\"gigaAuth\").value = \"\";\n            byId(\"arenaKey\").value = \"\";\n            if (!res || !res.ok) {\n              setStatus(\"mainStatus\", \"err\", \"❌ \" + (res ? res.error : \"Установка не удалась.\"));\n              return;\n            }\n            byId(\"dot4\").classList.add(\"done\");\n            var msg = \"✅ AI Hub установлен! Бот: @\" + res.install.username +\n              \"\\nКалендари: \" + ((res.install.calendars || []).join(\", \") || \"не выбраны\");\n            setStatus(\"mainStatus\", \"ok\", msg);\n            if (res.install.linkUrl || res.install.linkCommand) {\n              byId(\"tgLinkBox\").classList.add(\"hidden\");\n              renderLinkBox(\"linkBox\", res.install);\n            } else {\n              byId(\"linkBox\").classList.add(\"hidden\");\n            }\n            applyState(res.state);\n          })\n          .withFailureHandler(function (err) {\n            btn.disabled = false;\n            setStatus(\"mainStatus\", \"err\", \"❌ \" + (err && err.message ? err.message : \"Ошибка установки.\"));\n          })\n          .setup_saveAndInstall(payload);\n      });\n\n      byId(\"btnDiag\").addEventListener(\"click\", function () {\n        setStatus(\"mainStatus\", \"warn\", \"Выполняю диагностику...\");\n        google.script.run\n          .withSuccessHandler(function (d) {\n            var lines = [\n              \"Версия: \" + d.version,\n              \"Telegram: \" + (d.telegram.ok ? (\"OK @\" + d.telegram.username) : d.telegram.error),\n              \"GigaChat: \" + (d.gigachat.ok ? \"OK\" : d.gigachat.error),\n              \"Arena API: \" + d.arena.status,\n              \"Календари: \" + d.calendars.count + \" (\" + (d.calendars.names || []).join(\", \") + \")\",\n              \"Calendar API v3: \" + (d.calendars.advancedApi ? \"включён\" : \"выключен\"),\n              \"Триггеры polling: \" + (d.triggersActive ? \"активны\" : \"остановлены\")\n            ];\n            setStatus(\"mainStatus\", \"ok\", lines.join(\"\\n\"));\n          })\n          .withFailureHandler(function (err) {\n            setStatus(\"mainStatus\", \"err\", \"Ошибка диагностики: \" + (err && err.message ? err.message : \"\"));\n          })\n          .setup_diagnostics();\n      });\n\n      google.script.run\n        .withSuccessHandler(applyState)\n        .setup_getState();\n    })();\n  </script>\n</body>\n</html>\n",
-  dashboard: "<!DOCTYPE html>\n<html lang=\"ru\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>AI Hub — Панель управления</title>\n  <style>\n    :root {\n      --bg: #0D1117;\n      --card: #161B22;\n      --border: #30363D;\n      --text: #E6EDF3;\n      --muted: #8B949E;\n      --blue: #58A6FF;\n      --green: #3FB950;\n      --amber: #D29922;\n      --red: #F85149;\n      --radius: 14px;\n    }\n\n    * { box-sizing: border-box; }\n\n    body {\n      margin: 0;\n      padding: 18px;\n      background: var(--bg);\n      color: var(--text);\n      font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Inter, sans-serif;\n      font-size: 13px;\n      line-height: 1.45;\n    }\n\n    .container { max-width: 880px; margin: 0 auto; }\n\n    header {\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n      flex-wrap: wrap;\n      gap: 10px;\n      margin-bottom: 14px;\n    }\n\n    .title { font-size: 19px; font-weight: 700; letter-spacing: 0.03em; }\n    .title span { color: var(--blue); }\n    .meta { font-size: 12px; color: var(--muted); }\n\n    .tabs {\n      display: flex;\n      gap: 8px;\n      margin-bottom: 14px;\n      flex-wrap: wrap;\n    }\n\n    .tab-btn {\n      padding: 8px 14px;\n      border-radius: 10px;\n      border: 1px solid var(--border);\n      background: var(--card);\n      color: var(--muted);\n      font-size: 13px;\n      font-weight: 600;\n      cursor: pointer;\n    }\n\n    .tab-btn.active {\n      color: var(--text);\n      border-color: var(--blue);\n      background: rgba(88, 166, 255, 0.12);\n    }\n\n    .tab-panel { display: none; }\n    .tab-panel.active { display: block; }\n\n    .grid {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n      gap: 12px;\n      margin-bottom: 12px;\n    }\n\n    .grid-2 {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));\n      gap: 12px;\n      margin-bottom: 12px;\n    }\n\n    .card {\n      background: var(--card);\n      border: 1px solid var(--border);\n      border-radius: var(--radius);\n      padding: 14px;\n      margin-bottom: 12px;\n    }\n\n    .card h3 {\n      margin: 0 0 10px;\n      font-size: 12px;\n      text-transform: uppercase;\n      letter-spacing: 0.06em;\n      color: var(--muted);\n    }\n\n    .value { font-size: 19px; font-weight: 700; }\n    .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }\n    .ok { color: var(--green); }\n    .warn { color: var(--amber); }\n    .blue { color: var(--blue); }\n    .err { color: var(--red); }\n\n    .bar-bg {\n      height: 6px;\n      background: #21262D;\n      border-radius: 999px;\n      overflow: hidden;\n      margin-top: 8px;\n    }\n    .bar-fill { height: 100%; background: var(--green); border-radius: 999px; }\n    .bar-fill.blue { background: var(--blue); }\n\n    .toggles {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));\n      gap: 8px;\n    }\n\n    .toggle-row {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 9px 11px;\n      background: var(--bg);\n      border: 1px solid var(--border);\n      border-radius: 10px;\n      gap: 8px;\n    }\n\n    .field {\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n      gap: 10px;\n      margin-bottom: 8px;\n    }\n    .field label { color: var(--muted); font-size: 12px; }\n    .field input, .field select {\n      width: 150px;\n      padding: 6px 8px;\n      background: var(--bg);\n      color: var(--text);\n      border: 1px solid var(--border);\n      border-radius: 8px;\n      font-size: 12px;\n    }\n\n    .check-row {\n      display: flex;\n      align-items: center;\n      gap: 8px;\n      margin-bottom: 6px;\n      font-size: 12px;\n    }\n\n    .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }\n    .switch input { opacity: 0; width: 0; height: 0; }\n    .slider { position: absolute; inset: 0; background: #30363D; border-radius: 999px; cursor: pointer; }\n    .slider:before {\n      content: \"\"; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;\n      background: #E6EDF3; border-radius: 50%; transition: transform 0.2s;\n    }\n    .switch input:checked + .slider { background: var(--green); }\n    .switch input:checked + .slider:before { transform: translateX(18px); }\n\n    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }\n    .btn {\n      padding: 8px 12px;\n      border-radius: 9px;\n      border: 1px solid var(--border);\n      background: #21262D;\n      color: var(--text);\n      font-size: 12px;\n      font-weight: 600;\n      cursor: pointer;\n      text-decoration: none;\n      display: inline-block;\n    }\n    .btn:hover { border-color: var(--blue); }\n    .btn.primary { border-color: var(--green); color: var(--green); }\n    .btn.danger { border-color: rgba(248, 81, 73, 0.4); color: var(--red); }\n\n    .notice {\n      margin-top: 10px;\n      padding: 10px 12px;\n      border-radius: 10px;\n      font-size: 12px;\n      background: rgba(88, 166, 255, 0.1);\n      border: 1px solid rgba(88, 166, 255, 0.3);\n      color: var(--blue);\n      display: none;\n      white-space: pre-wrap;\n    }\n    .notice.show { display: block; }\n\n    .logs { max-height: 180px; overflow-y: auto; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }\n    .log-item { padding: 5px 6px; border-bottom: 1px solid #21262D; display: flex; justify-content: space-between; gap: 8px; }\n\n    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }\n    th, td { padding: 7px 6px; border-bottom: 1px solid #21262D; text-align: left; }\n    th { color: var(--muted); font-weight: 600; }\n    .price-form { display: grid; grid-template-columns: 90px 1fr 70px 70px 70px 65px 100px auto; gap: 6px; margin-top: 8px; }\n    .price-form input, .price-form select {\n      padding: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; font-size: 11px;\n    }\n  </style>\n</head>\n<body data-initial-tab=\"overview\">\n  <div class=\"container\">\n    <header>\n      <div>\n        <div class=\"title\"><span>◈</span> AI HUB — Панель управления</div>\n        <div class=\"meta\" id=\"headerMeta\">Загрузка состояния...</div>\n      </div>\n      <button class=\"btn\" type=\"button\" id=\"btnRefresh\">Обновить</button>\n    </header>\n\n    <div class=\"tabs\">\n      <button class=\"tab-btn active\" type=\"button\" data-tab=\"overview\">Обзор</button>\n      <button class=\"tab-btn\" type=\"button\" data-tab=\"finance\">💰 Финансы</button>\n      <button class=\"tab-btn\" type=\"button\" data-tab=\"pricing\">💳 Тарифы и скорость</button>\n      <button class=\"tab-btn\" type=\"button\" data-tab=\"miniapp\">📱 Mini App</button>\n    </div>\n\n    <!-- Вкладка 1: Обзор -->\n    <div class=\"tab-panel active\" id=\"panel-overview\">\n      <div class=\"grid\">\n        <div class=\"card\">\n          <h3>Telegram</h3>\n          <div class=\"value\" id=\"stTg\">—</div>\n          <div class=\"sub\" id=\"stPoll\">—</div>\n        </div>\n        <div class=\"card\">\n          <h3>Активный провайдер</h3>\n          <div class=\"value\" id=\"stProvider\">—</div>\n          <div class=\"sub\" id=\"stModel\">—</div>\n        </div>\n        <div class=\"card\">\n          <h3>Google Календарь</h3>\n          <div class=\"value\" id=\"stCal\">—</div>\n          <div class=\"sub\" id=\"stCalMeta\">—</div>\n        </div>\n      </div>\n\n      <div class=\"grid\">\n        <div class=\"card\">\n          <h3>GigaChat токены</h3>\n          <div class=\"value ok\" id=\"gigaToday\">0</div>\n          <div class=\"sub\" id=\"gigaSub\">Месяц: 0 · Запросов: 0</div>\n          <div class=\"bar-bg\"><div class=\"bar-fill\" id=\"gigaBar\" style=\"width:0%\"></div></div>\n        </div>\n        <div class=\"card\">\n          <h3>Arena API токены</h3>\n          <div class=\"value blue\" id=\"arenaToday\">0</div>\n          <div class=\"sub\" id=\"arenaSub\">Месяц: 0 · Тарифы не заданы</div>\n          <div class=\"bar-bg\"><div class=\"bar-fill blue\" id=\"arenaBar\" style=\"width:0%\"></div></div>\n        </div>\n        <div class=\"card\">\n          <h3>Локально и очередь</h3>\n          <div class=\"value\" id=\"localCount\">0</div>\n          <div class=\"sub\" id=\"queueSub\">В очереди: 0</div>\n        </div>\n      </div>\n\n      <div class=\"card\">\n        <h3>Переключатели</h3>\n        <div class=\"toggles\">\n          <div class=\"toggle-row\">\n            <span>GigaChat (вкл) / Arena API (выкл)</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgProvider\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Изменение календаря</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgCalWrite\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Подтверждение изменений (обязательно)</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgConfirm\" checked disabled><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Автомаршрутизация</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgAutoRoute\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Экономичный режим</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgEconomy\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Ежедневное расписание</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgDigest\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Сохранять историю в Таблице</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgHistory\"><span class=\"slider\"></span></label>\n          </div>\n        </div>\n        <div class=\"actions\">\n          <button class=\"btn\" type=\"button\" id=\"btnDiag\">Диагностика</button>\n          <button class=\"btn\" type=\"button\" id=\"btnExport\">Экспорт без секретов</button>\n          <button class=\"btn danger\" type=\"button\" id=\"btnClearHistory\">Очистить историю</button>\n        </div>\n        <div class=\"notice\" id=\"notice\"></div>\n      </div>\n\n      <div class=\"card\">\n        <h3>Последние операции</h3>\n        <div class=\"logs\" id=\"logsBox\"></div>\n      </div>\n    </div>\n\n    <!-- Вкладка 2: Финансы -->\n    <div class=\"tab-panel\" id=\"panel-finance\">\n      <div class=\"grid-2\">\n        <div class=\"card\">\n          <h3>🔵 Arena API (расчётный учёт)</h3>\n          <div class=\"field\"><label>Баланс (ручная синхронизация):</label><input type=\"text\" id=\"finArenaBal\" placeholder=\"например 50\"></div>\n          <div class=\"field\"><label>Валюта:</label><input type=\"text\" id=\"finCurrency\" value=\"USD\"></div>\n          <div class=\"field\"><label>Срок бонуса (опц.):</label><input type=\"text\" id=\"finBonusExp\" placeholder=\"YYYY-MM-DD\"></div>\n          <div class=\"field\"><label>Расход в сутки (лимит):</label><input type=\"text\" id=\"finDailyCap\" placeholder=\"без лимита\"></div>\n          <div class=\"field\"><label>Расход в месяц (лимит):</label><input type=\"text\" id=\"finMonthlyCap\" placeholder=\"без лимита\"></div>\n          <div class=\"field\"><label>Лимит на запрос:</label><input type=\"text\" id=\"finMaxReq\" placeholder=\"без лимита\"></div>\n          <div class=\"field\"><label>Мин. остаток:</label><input type=\"text\" id=\"finMinBal\" placeholder=\"без лимита\"></div>\n          <div class=\"sub\" id=\"finArenaSummary\">Расчётный остаток: —</div>\n          <div class=\"actions\">\n            <button class=\"btn primary\" type=\"button\" id=\"btnSyncArena\">Синхронизировать баланс</button>\n            <a class=\"btn\" href=\"https://platform.arena.ai\" target=\"_blank\" rel=\"noopener noreferrer\">Открыть кабинет Arena</a>\n          </div>\n        </div>\n\n        <div class=\"card\">\n          <h3>🟢 GigaChat</h3>\n          <div class=\"sub\" id=\"finGigaStatus\">Подключение: Не проверено</div>\n          <div class=\"sub\" id=\"finGigaPkg\">Остаток пакетов: —</div>\n          <div class=\"sub\" id=\"finGigaLocal\">Локальный лимит: —</div>\n          <div class=\"actions\">\n            <button class=\"btn\" type=\"button\" id=\"btnCheckGiga\">Проверить подключение</button>\n            <button class=\"btn\" type=\"button\" id=\"btnFetchGigaBal\">Получить баланс</button>\n            <button class=\"btn\" type=\"button\" id=\"btnInitLedger\">Обновить финансовую базу</button>\n          </div>\n        </div>\n      </div>\n\n      <div class=\"card\">\n        <h3>🛡 Безопасность финансов (ключи не отображаются)</h3>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkBlockUnknown\" checked><label for=\"chkBlockUnknown\">Блокировать неизвестные цены (Arena API)</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkNoAuto\" checked disabled><label for=\"chkNoAuto\">Не переключаться автоматически на Arena API (всегда включено)</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkNotify\" checked><label for=\"chkNotify\">Уведомлять о расходах</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkAlert50\" checked><label for=\"chkAlert50\">Предупреждение при 50%</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkAlert75\" checked><label for=\"chkAlert75\">Предупреждение при 75%</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkAlert90\" checked><label for=\"chkAlert90\">Предупреждение при 90%</label></div>\n        <div class=\"actions\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnSaveFinance\">СОХРАНИТЬ</button>\n        </div>\n        <div class=\"notice\" id=\"finNotice\"></div>\n      </div>\n    </div>\n\n    <!-- Вкладка 3: Тарифы и скорость -->\n    <div class=\"tab-panel\" id=\"panel-pricing\">\n      <div class=\"card\">\n        <h3>💳 Тарифы моделей (за 1M токенов, без выдуманных цен)</h3>\n        <div class=\"price-form\">\n          <select id=\"prProvider\">\n            <option value=\"arena\">arena</option>\n            <option value=\"gigachat\">gigachat</option>\n          </select>\n          <input type=\"text\" id=\"prModel\" placeholder=\"ID модели\">\n          <input type=\"text\" id=\"prIn\" placeholder=\"Вход\">\n          <input type=\"text\" id=\"prOut\" placeholder=\"Выход\">\n          <input type=\"text\" id=\"prCache\" placeholder=\"Кеш\">\n          <input type=\"text\" id=\"prCur\" value=\"USD\" placeholder=\"Валюта\">\n          <input type=\"text\" id=\"prSrc\" value=\"manual\" placeholder=\"Источник\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnAddPrice\">Сохранить</button>\n        </div>\n        <table>\n          <thead>\n            <tr><th>Провайдер</th><th>Модель</th><th>Вход</th><th>Выход</th><th>Кеш</th><th>Валюта</th><th>Источник</th><th></th></tr>\n          </thead>\n          <tbody id=\"priceRows\"></tbody>\n        </table>\n      </div>\n\n      <div class=\"card\">\n        <h3>⏱ Скорость обработки и задержка polling</h3>\n        <div id=\"speedBox\" class=\"sub\">Загрузка...</div>\n      </div>\n    </div>\n\n    <!-- Вкладка 4: Telegram Mini App -->\n    <div class=\"tab-panel\" id=\"panel-miniapp\">\n      <div class=\"card\">\n        <h3>📱 Настройки Telegram Mini App (v2.0)</h3>\n        <div class=\"check-row\">\n          <input type=\"checkbox\" id=\"maEnabled\">\n          <label for=\"maEnabled\">Включить Mini App (кнопка «🚀 Открыть AI Hub»)</label>\n        </div>\n        <div class=\"field\">\n          <label>Режим:</label>\n          <select id=\"maMode\">\n            <option value=\"keyboard\">keyboard (sendData, без сервера)</option>\n            <option value=\"backend\">backend (Live API с initData)</option>\n          </select>\n        </div>\n        <div class=\"field\">\n          <label>HTTPS URL приложения:</label>\n          <input type=\"text\" id=\"maUrl\" placeholder=\"https://example.pages.dev\" style=\"width: 300px;\">\n        </div>\n        <div class=\"check-row\">\n          <input type=\"checkbox\" id=\"maApprove\">\n          <label for=\"maApprove\">Подтверждаю этот точный HTTPS URL как разрешённый</label>\n        </div>\n        <div class=\"sub\" id=\"maStatusBox\">Состояние: —</div>\n        <div class=\"actions\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnMaSave\">Сохранить Mini App</button>\n          <button class=\"btn\" type=\"button\" id=\"btnMaCheck\">Проверить доступность</button>\n          <button class=\"btn\" type=\"button\" id=\"btnMaSendKb\">Отправить клавиатуру</button>\n          <button class=\"btn danger\" type=\"button\" id=\"btnMaDisable\">Отключить и вернуть обычную</button>\n        </div>\n        <div class=\"notice\" id=\"maNotice\"></div>\n      </div>\n\n      <div class=\"card\">\n        <h3>👛 Два кошелька Arena (ручная синхронизация, без хардкода)</h3>\n        <div class=\"field\">\n          <label>Arena Auto only:</label>\n          <input type=\"text\" id=\"wAutoAmt\" placeholder=\"например 50\">\n        </div>\n        <div class=\"field\">\n          <label>All models:</label>\n          <input type=\"text\" id=\"wAllAmt\" placeholder=\"например 25\">\n        </div>\n        <div class=\"sub\" id=\"wSummary\">Кошельки ещё не синхронизированы.</div>\n        <div class=\"actions\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnSyncWAuto\">Синхронизировать Auto</button>\n          <button class=\"btn primary\" type=\"button\" id=\"btnSyncWAll\">Синхронизировать All models</button>\n        </div>\n      </div>\n    </div>\n  </div>\n\n  <script>\n    (function () {\n      function byId(id) { return document.getElementById(id); }\n\n      function showNotice(id, text) {\n        var el = byId(id);\n        el.textContent = text;\n        el.classList.add(\"show\");\n      }\n\n      function switchTab(tabName) {\n        var btns = document.querySelectorAll(\".tab-btn\");\n        var panels = document.querySelectorAll(\".tab-panel\");\n        btns.forEach(function (b) { b.classList.toggle(\"active\", b.getAttribute(\"data-tab\") === tabName); });\n        panels.forEach(function (p) { p.classList.toggle(\"active\", p.id === \"panel-\" + tabName); });\n      }\n\n      document.querySelectorAll(\".tab-btn\").forEach(function (btn) {\n        btn.addEventListener(\"click\", function () {\n          switchTab(btn.getAttribute(\"data-tab\"));\n        });\n      });\n\n      function renderOverview(state) {\n        if (!state) return;\n        byId(\"headerMeta\").textContent =\n          \"Версия \" + state.version + \" · \" + state.timezone +\n          \" · Триггеры: \" + (state.triggersActive ? \"активны\" : \"остановлены\");\n\n        var tgOk = state.secretsConfigured && state.secretsConfigured.botToken;\n        var ownerOk = state.secretsConfigured && state.secretsConfigured.ownerLinked;\n        byId(\"stTg\").textContent = tgOk ? (ownerOk ? \"Подключён\" : \"Ждёт привязки\") : \"Не настроен\";\n        byId(\"stTg\").className = \"value \" + (tgOk ? (ownerOk ? \"ok\" : \"warn\") : \"err\");\n        byId(\"stPoll\").textContent = \"Последний опрос: \" + (state.lastPollAt ? state.lastPollAt.slice(0, 19).replace(\"T\", \" \") : \"—\");\n\n        var isArena = state.provider === \"arena\";\n        byId(\"stProvider\").textContent = isArena ? \"Arena API\" : \"GigaChat\";\n        byId(\"stProvider\").className = \"value \" + (isArena ? \"blue\" : \"ok\");\n        byId(\"stModel\").textContent = \"Модель: \" + (state.activeModel || \"—\");\n\n        byId(\"stCal\").textContent = state.calendars.length + \" шт.\";\n        byId(\"stCalMeta\").textContent = (state.calendarWrite ? \"Чтение и запись\" : \"Только чтение\") +\n          \" · v3 API: \" + (state.advancedCalendarApi ? \"вкл\" : \"выкл\");\n\n        var g = state.stats.giga;\n        byId(\"gigaToday\").textContent = g.today + \" / \" + g.dailyLimit;\n        byId(\"gigaSub\").textContent = \"Месяц: \" + g.month + \" / \" + g.monthlyLimit + \" · Запросов: \" + g.calls;\n        byId(\"gigaBar\").style.width = Math.min(100, Math.round((g.today / Math.max(1, g.dailyLimit)) * 100)) + \"%\";\n\n        var a = state.stats.arena;\n        byId(\"arenaToday\").textContent = a.today + \" / \" + a.dailyLimit;\n        byId(\"arenaSub\").textContent = \"Месяц: \" + a.month + \" / \" + a.monthlyLimit;\n        byId(\"arenaBar\").style.width = Math.min(100, Math.round((a.today / Math.max(1, a.dailyLimit)) * 100)) + \"%\";\n\n        byId(\"localCount\").textContent = String(state.stats.localCommands || 0);\n        byId(\"queueSub\").textContent = \"В очереди: \" + state.queueCount +\n          \" · Таблица: \" + (state.sheetConnected ? \"подключена\" : \"нет\");\n\n        byId(\"tgProvider\").checked = !isArena;\n        byId(\"tgCalWrite\").checked = Boolean(state.calendarWrite);\n        byId(\"tgConfirm\").checked = true;\n        byId(\"tgAutoRoute\").checked = Boolean(state.autoRoute);\n        byId(\"tgEconomy\").checked = Boolean(state.economyMode);\n        byId(\"tgDigest\").checked = Boolean(state.dailyDigestEnabled);\n        byId(\"tgHistory\").checked = Boolean(state.historyEnabled);\n\n        var logsBox = byId(\"logsBox\");\n        logsBox.textContent = \"\";\n        var logs = state.recentLogs || [];\n        if (!logs.length) {\n          var empty = document.createElement(\"div\");\n          empty.className = \"sub\";\n          empty.textContent = \"Журнал пока пуст.\";\n          logsBox.appendChild(empty);\n        } else {\n          logs.forEach(function (item) {\n            var row = document.createElement(\"div\");\n            row.className = \"log-item\";\n            var left = document.createElement(\"span\");\n            left.textContent = \"[\" + item.type + \"] \" + item.summary;\n            var right = document.createElement(\"span\");\n            right.className = item.status === \"error\" ? \"err\" : \"sub\";\n            right.textContent = (item.at || \"\").slice(11, 19);\n            row.appendChild(left);\n            row.appendChild(right);\n            logsBox.appendChild(row);\n          });\n        }\n      }\n\n      function renderFinance(fin) {\n        if (!fin) return;\n        byId(\"finCurrency\").value = fin.arena.currency || \"USD\";\n        byId(\"finBonusExp\").value = fin.arena.bonusExpiresAt || \"\";\n        byId(\"finDailyCap\").value = fin.arena.dailySpendLimit || \"\";\n        byId(\"finMonthlyCap\").value = fin.arena.monthlySpendLimit || \"\";\n        byId(\"finMaxReq\").value = fin.arena.maxRequestCost || \"\";\n        byId(\"finMinBal\").value = fin.arena.minBalance || \"\";\n        byId(\"finArenaSummary\").textContent =\n          \"Расчётный остаток: \" + (fin.arena.balance !== null ? fin.arena.balanceFormatted : \"не синхронизирован\") +\n          \" · Расходы: \" + fin.arena.knownSpentFormatted +\n          \" · Запросов без цены: \" + fin.arena.unknownCosts +\n          \" · База FinanceTransactions: \" + (fin.arena.initialized ? \"готова\" : \"не инициализирована\");\n\n        byId(\"finGigaStatus\").textContent = \"Ключ GIGA_AUTH: \" + (fin.giga.configured ? \"сохранён\" : \"не указан\") +\n          \" · Scope: \" + (fin.giga.scope || \"—\");\n        byId(\"finGigaLocal\").textContent = \"Локальный лимит: \" + fin.giga.dailyUsed + \" / \" + fin.giga.dailyLimit + \" (день), \" +\n          fin.giga.monthlyUsed + \" / \" + fin.giga.monthlyLimit + \" (месяц)\";\n\n        byId(\"chkBlockUnknown\").checked = Boolean(fin.safety.blockUnknownPricing);\n        byId(\"chkNotify\").checked = Boolean(fin.safety.notifyExpenses);\n        byId(\"chkAlert50\").checked = Boolean(fin.safety.alert50);\n        byId(\"chkAlert75\").checked = Boolean(fin.safety.alert75);\n        byId(\"chkAlert90\").checked = Boolean(fin.safety.alert90);\n\n        var tbody = byId(\"priceRows\");\n        tbody.textContent = \"\";\n        (fin.prices || []).forEach(function (p) {\n          var tr = document.createElement(\"tr\");\n          [p.provider, p.model, String(p.input), String(p.output), p.cachedInput === null ? \"—\" : String(p.cachedInput), p.currency, p.source].forEach(function (val) {\n            var td = document.createElement(\"td\");\n            td.textContent = val;\n            tr.appendChild(td);\n          });\n          var tdDel = document.createElement(\"td\");\n          var btn = document.createElement(\"button\");\n          btn.type = \"button\";\n          btn.className = \"btn danger\";\n          btn.textContent = \"×\";\n          btn.addEventListener(\"click\", function () {\n            google.script.run.withSuccessHandler(function (res) {\n              if (res && res.ok) renderFinance(res.finance);\n            }).dash_deleteModelPrice(p.provider, p.model);\n          });\n          tdDel.appendChild(btn);\n          tr.appendChild(tdDel);\n          tbody.appendChild(tr);\n        });\n\n        var sp = fin.speed;\n        if (!sp || !sp.count) {\n          byId(\"speedBox\").textContent = \"Замеров задержек пока нет.\";\n        } else {\n          byId(\"speedBox\").textContent =\n            \"Замеров: \" + sp.count +\n            \" · Ожидание polling: ср. \" + (sp.pollingDelay.avg / 1000).toFixed(1) + \" с (p95: \" + (sp.pollingDelay.p95 / 1000).toFixed(1) + \" с)\" +\n            \" · Локально: ср. \" + sp.localTotal.avg + \" мс (p95: \" + sp.localTotal.p95 + \" мс)\" +\n            \" · LLM: ср. \" + sp.llmTotal.avg + \" мс\" +\n            \" · Отправка TG: ср. \" + sp.sendDuration.avg + \" мс\" +\n            \" · Ошибок: \" + sp.errors;\n        }\n      }\n\n      function bindToggle(elId, key, mapFn) {\n        byId(elId).addEventListener(\"change\", function () {\n          var val = mapFn ? mapFn(this.checked) : this.checked;\n          google.script.run.withSuccessHandler(function (res) {\n            if (res && res.ok) renderOverview(res.state);\n            else {\n              showNotice(\"notice\", \"⚠️ \" + (res ? res.error : \"Не удалось обновить настройку.\"));\n              loadAll();\n            }\n          }).dash_toggle(key, val);\n        });\n      }\n\n      function renderMiniApp(data) {\n        if (!data) return;\n        var ma = data.miniApp || {};\n        byId(\"maEnabled\").checked = Boolean(ma.enabled);\n        byId(\"maMode\").value = ma.mode === \"backend\" ? \"backend\" : \"keyboard\";\n        byId(\"maUrl\").value = ma.url || \"\";\n        byId(\"maApprove\").checked = Boolean(ma.urlApproved);\n        byId(\"maStatusBox\").textContent =\n          \"Состояние: \" + (ma.enabled ? \"включено\" : \"отключено\") +\n          \" · Режим: \" + (ma.mode || \"keyboard\") +\n          \" · HTTPS валиден: \" + (ma.urlValidHttps ? \"да\" : \"нет\") +\n          \" · URL подтверждён: \" + (ma.urlApproved ? \"да\" : \"нет\");\n\n        var ws = data.wallets || {};\n        var autoText = ws.auto ? (ws.auto.amount + \" \" + ws.auto.currency) : \"—\";\n        var allText = ws.all ? (ws.all.amount + \" \" + ws.all.currency) : \"—\";\n        var totText = ws.total !== null && ws.total !== undefined ? (ws.total + \" \" + ws.currency) : \"—\";\n        byId(\"wSummary\").textContent =\n          \"Arena Auto only: \" + autoText + \" · All models: \" + allText + \" · Сумма: \" + totText;\n      }\n\n      function loadAll() {\n        google.script.run.withSuccessHandler(renderOverview).dash_getState();\n        google.script.run.withSuccessHandler(renderFinance).dash_getFinanceState();\n        google.script.run.withSuccessHandler(renderMiniApp).dash_getMiniAppState();\n      }\n\n      bindToggle(\"tgProvider\", \"provider\", function (c) { return c ? \"giga\" : \"arena\"; });\n      bindToggle(\"tgCalWrite\", \"calendarWrite\");\n      bindToggle(\"tgAutoRoute\", \"autoRoute\");\n      bindToggle(\"tgEconomy\", \"economyMode\");\n      bindToggle(\"tgDigest\", \"dailyDigestEnabled\");\n      bindToggle(\"tgHistory\", \"historyEnabled\");\n\n      byId(\"btnRefresh\").addEventListener(\"click\", loadAll);\n      byId(\"btnDiag\").addEventListener(\"click\", function () {\n        showNotice(\"notice\", \"Проверяю подключения...\");\n        google.script.run.withSuccessHandler(function (d) {\n          showNotice(\"notice\",\n            \"Telegram: \" + (d.telegram.ok ? (\"OK @\" + d.telegram.username) : d.telegram.error) + \"\\n\" +\n            \"GigaChat: \" + (d.gigachat.ok ? \"OK\" : d.gigachat.error) + \"\\n\" +\n            \"Arena API: \" + d.arena.status + \"\\n\" +\n            \"Календарей: \" + d.calendars.count + \" · v3 API: \" + (d.calendars.advancedApi ? \"вкл\" : \"выкл\")\n          );\n        }).dash_diagnostics();\n      });\n      byId(\"btnExport\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (data) {\n          showNotice(\"notice\", JSON.stringify(data, null, 2));\n        }).dash_exportSafe();\n      });\n      byId(\"btnClearHistory\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderOverview(res.state);\n            showNotice(\"notice\", \"История диалогов очищена.\");\n          }\n        }).dash_clearHistory();\n      });\n\n      byId(\"btnSyncArena\").addEventListener(\"click\", function () {\n        var amount = byId(\"finArenaBal\").value.trim();\n        var cur = byId(\"finCurrency\").value.trim() || \"USD\";\n        var exp = byId(\"finBonusExp\").value.trim();\n        if (!amount) {\n          showNotice(\"finNotice\", \"Введите фактический баланс из личного кабинета Arena.\");\n          return;\n        }\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderFinance(res.finance);\n            byId(\"finArenaBal\").value = \"\";\n            showNotice(\"finNotice\", \"✅ Баланс Arena синхронизирован вручную (\" + res.result.balance + \" \" + res.result.currency + \").\");\n          } else {\n            showNotice(\"finNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка синхронизации.\"));\n          }\n        }).dash_syncBalance(\"arena\", amount, cur, exp, true);\n      });\n\n      byId(\"btnSaveFinance\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderFinance(res.finance);\n            showNotice(\"finNotice\", \"✅ Финансовые настройки сохранены.\");\n          } else {\n            showNotice(\"finNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка сохранения.\"));\n          }\n        }).dash_saveFinanceSettings({\n          confirmed: true,\n          currency: byId(\"finCurrency\").value.trim(),\n          bonusExpiresAt: byId(\"finBonusExp\").value.trim(),\n          dailySpendLimit: byId(\"finDailyCap\").value.trim(),\n          monthlySpendLimit: byId(\"finMonthlyCap\").value.trim(),\n          maxRequestCost: byId(\"finMaxReq\").value.trim(),\n          minBalance: byId(\"finMinBal\").value.trim(),\n          blockUnknownPricing: byId(\"chkBlockUnknown\").checked,\n          notifyExpenses: byId(\"chkNotify\").checked,\n          alert50: byId(\"chkAlert50\").checked,\n          alert75: byId(\"chkAlert75\").checked,\n          alert90: byId(\"chkAlert90\").checked\n        });\n      });\n\n      byId(\"btnCheckGiga\").addEventListener(\"click\", function () {\n        showNotice(\"finNotice\", \"Проверяю GigaChat (без генерации)...\");\n        google.script.run.withSuccessHandler(function (res) {\n          showNotice(\"finNotice\", res && res.report ? res.report : \"Ошибка диагностики.\");\n        }).dash_checkGiga();\n      });\n\n      byId(\"btnFetchGigaBal\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok && res.balance && res.balance.available) {\n            var text = res.balance.packages.map(function (p) { return p.name + \": \" + p.remaining; }).join(\" · \");\n            byId(\"finGigaPkg\").textContent = \"Остаток пакетов: \" + text;\n            showNotice(\"finNotice\", \"✅ Пакеты GigaChat обновлены.\");\n          } else {\n            var reason = res && res.balance ? res.balance.reason : (res && res.error || \"недоступен\");\n            byId(\"finGigaPkg\").textContent = \"Остаток пакетов: недоступен (\" + reason + \")\";\n            showNotice(\"finNotice\", \"⚪ Автоматический баланс недоступен: \" + reason);\n          }\n        }).dash_fetchGigaBalance();\n      });\n\n      byId(\"btnInitLedger\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderFinance(res.finance);\n            showNotice(\"finNotice\", \"✅ Финансовая база FinanceTransactions готова.\");\n          } else {\n            showNotice(\"finNotice\", \"⚠️ \" + (res ? res.error : \"Таблица не привязана.\"));\n          }\n        }).dash_initFinanceLedger();\n      });\n\n      byId(\"btnAddPrice\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderFinance(res.finance);\n            byId(\"prModel\").value = \"\";\n            byId(\"prIn\").value = \"\";\n            byId(\"prOut\").value = \"\";\n            byId(\"prCache\").value = \"\";\n          } else {\n            showNotice(\"finNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка сохранения тарифа.\"));\n          }\n        }).dash_saveModelPrice(\n          byId(\"prProvider\").value,\n          byId(\"prModel\").value.trim(),\n          byId(\"prIn\").value.trim(),\n          byId(\"prOut\").value.trim(),\n          byId(\"prCache\").value.trim(),\n          byId(\"prCur\").value.trim() || \"USD\",\n          byId(\"prSrc\").value.trim() || \"manual\"\n        );\n      });\n\n      byId(\"btnMaSave\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderMiniApp({ miniApp: res.miniApp, wallets: null });\n            loadAll();\n            showNotice(\"maNotice\", \"✅ Настройки Mini App сохранены.\");\n          } else {\n            showNotice(\"maNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка сохранения Mini App.\"));\n          }\n        }).dash_saveMiniAppSettings({\n          enabled: byId(\"maEnabled\").checked,\n          mode: byId(\"maMode\").value,\n          url: byId(\"maUrl\").value.trim(),\n          approveUrl: byId(\"maApprove\").checked\n        });\n      });\n\n      byId(\"btnMaCheck\").addEventListener(\"click\", function () {\n        showNotice(\"maNotice\", \"Проверяю доступность HTTPS URL...\");\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            showNotice(\"maNotice\", \"✅ URL доступен (HTTP \" + res.status + \").\");\n          } else {\n            showNotice(\"maNotice\", \"⚠️ \" + (res && res.error ? res.error : (\"HTTP \" + (res && res.status || \"?\"))));\n          }\n        }).dash_checkMiniAppUrl(byId(\"maUrl\").value.trim());\n      });\n\n      byId(\"btnMaSendKb\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          showNotice(\"maNotice\", res && res.ok ? \"✅ Клавиатура отправлена в Telegram.\" : (\"⚠️ \" + (res ? res.error : \"Ошибка\")));\n        }).dash_sendMiniAppKeyboard();\n      });\n\n      byId(\"btnMaDisable\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderMiniApp({ miniApp: res.miniApp, wallets: null });\n            loadAll();\n            showNotice(\"maNotice\", \"✅ Mini App отключено, обычная клавиатура восстановлена.\");\n          }\n        }).dash_disableMiniApp();\n      });\n\n      byId(\"btnSyncWAuto\").addEventListener(\"click\", function () {\n        var amt = byId(\"wAutoAmt\").value.trim();\n        if (!amt) { showNotice(\"maNotice\", \"Введите остаток Arena Auto only.\"); return; }\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            byId(\"wAutoAmt\").value = \"\";\n            loadAll();\n            showNotice(\"maNotice\", \"✅ Кошелёк Arena Auto синхронизирован.\");\n          } else {\n            showNotice(\"maNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка\"));\n          }\n        }).dash_syncArenaWallet(\"auto\", amt, \"USD\", true);\n      });\n\n      byId(\"btnSyncWAll\").addEventListener(\"click\", function () {\n        var amt = byId(\"wAllAmt\").value.trim();\n        if (!amt) { showNotice(\"maNotice\", \"Введите остаток All models.\"); return; }\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            byId(\"wAllAmt\").value = \"\";\n            loadAll();\n            showNotice(\"maNotice\", \"✅ Кошелёк All models синхронизирован.\");\n          } else {\n            showNotice(\"maNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка\"));\n          }\n        }).dash_syncArenaWallet(\"all\", amt, \"USD\", true);\n      });\n\n      var initTab = document.body.getAttribute(\"data-initial-tab\") || \"overview\";\n      switchTab(initTab);\n      loadAll();\n    })();\n  </script>\n</body>\n</html>\n"
+  dashboard: "<!DOCTYPE html>\n<html lang=\"ru\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>AI Hub — Панель управления</title>\n  <style>\n    :root {\n      --bg: #0D1117;\n      --card: #161B22;\n      --border: #30363D;\n      --text: #E6EDF3;\n      --muted: #8B949E;\n      --blue: #58A6FF;\n      --green: #3FB950;\n      --amber: #D29922;\n      --red: #F85149;\n      --radius: 14px;\n    }\n\n    * { box-sizing: border-box; }\n\n    body {\n      margin: 0;\n      padding: 18px;\n      background: var(--bg);\n      color: var(--text);\n      font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Inter, sans-serif;\n      font-size: 13px;\n      line-height: 1.45;\n    }\n\n    .container { max-width: 880px; margin: 0 auto; }\n\n    header {\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n      flex-wrap: wrap;\n      gap: 10px;\n      margin-bottom: 14px;\n    }\n\n    .title { font-size: 19px; font-weight: 700; letter-spacing: 0.03em; }\n    .title span { color: var(--blue); }\n    .meta { font-size: 12px; color: var(--muted); }\n\n    .tabs {\n      display: flex;\n      gap: 8px;\n      margin-bottom: 14px;\n      flex-wrap: wrap;\n    }\n\n    .tab-btn {\n      padding: 8px 14px;\n      border-radius: 10px;\n      border: 1px solid var(--border);\n      background: var(--card);\n      color: var(--muted);\n      font-size: 13px;\n      font-weight: 600;\n      cursor: pointer;\n    }\n\n    .tab-btn.active {\n      color: var(--text);\n      border-color: var(--blue);\n      background: rgba(88, 166, 255, 0.12);\n    }\n\n    .tab-panel { display: none; }\n    .tab-panel.active { display: block; }\n\n    .grid {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n      gap: 12px;\n      margin-bottom: 12px;\n    }\n\n    .grid-2 {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));\n      gap: 12px;\n      margin-bottom: 12px;\n    }\n\n    .card {\n      background: var(--card);\n      border: 1px solid var(--border);\n      border-radius: var(--radius);\n      padding: 14px;\n      margin-bottom: 12px;\n    }\n\n    .card h3 {\n      margin: 0 0 10px;\n      font-size: 12px;\n      text-transform: uppercase;\n      letter-spacing: 0.06em;\n      color: var(--muted);\n    }\n\n    .value { font-size: 19px; font-weight: 700; }\n    .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }\n    .ok { color: var(--green); }\n    .warn { color: var(--amber); }\n    .blue { color: var(--blue); }\n    .err { color: var(--red); }\n\n    .bar-bg {\n      height: 6px;\n      background: #21262D;\n      border-radius: 999px;\n      overflow: hidden;\n      margin-top: 8px;\n    }\n    .bar-fill { height: 100%; background: var(--green); border-radius: 999px; }\n    .bar-fill.blue { background: var(--blue); }\n\n    .toggles {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));\n      gap: 8px;\n    }\n\n    .toggle-row {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 9px 11px;\n      background: var(--bg);\n      border: 1px solid var(--border);\n      border-radius: 10px;\n      gap: 8px;\n    }\n\n    .field {\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n      gap: 10px;\n      margin-bottom: 8px;\n    }\n    .field label { color: var(--muted); font-size: 12px; }\n    .field input, .field select {\n      width: 150px;\n      padding: 6px 8px;\n      background: var(--bg);\n      color: var(--text);\n      border: 1px solid var(--border);\n      border-radius: 8px;\n      font-size: 12px;\n    }\n\n    .check-row {\n      display: flex;\n      align-items: center;\n      gap: 8px;\n      margin-bottom: 6px;\n      font-size: 12px;\n    }\n\n    .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }\n    .switch input { opacity: 0; width: 0; height: 0; }\n    .slider { position: absolute; inset: 0; background: #30363D; border-radius: 999px; cursor: pointer; }\n    .slider:before {\n      content: \"\"; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;\n      background: #E6EDF3; border-radius: 50%; transition: transform 0.2s;\n    }\n    .switch input:checked + .slider { background: var(--green); }\n    .switch input:checked + .slider:before { transform: translateX(18px); }\n\n    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }\n    .btn {\n      padding: 8px 12px;\n      border-radius: 9px;\n      border: 1px solid var(--border);\n      background: #21262D;\n      color: var(--text);\n      font-size: 12px;\n      font-weight: 600;\n      cursor: pointer;\n      text-decoration: none;\n      display: inline-block;\n    }\n    .btn:hover { border-color: var(--blue); }\n    .btn.primary { border-color: var(--green); color: var(--green); }\n    .btn.danger { border-color: rgba(248, 81, 73, 0.4); color: var(--red); }\n\n    .notice {\n      margin-top: 10px;\n      padding: 10px 12px;\n      border-radius: 10px;\n      font-size: 12px;\n      background: rgba(88, 166, 255, 0.1);\n      border: 1px solid rgba(88, 166, 255, 0.3);\n      color: var(--blue);\n      display: none;\n      white-space: pre-wrap;\n    }\n    .notice.show { display: block; }\n\n    .logs { max-height: 180px; overflow-y: auto; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }\n    .log-item { padding: 5px 6px; border-bottom: 1px solid #21262D; display: flex; justify-content: space-between; gap: 8px; }\n\n    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }\n    th, td { padding: 7px 6px; border-bottom: 1px solid #21262D; text-align: left; }\n    th { color: var(--muted); font-weight: 600; }\n    .price-form { display: grid; grid-template-columns: 90px 1fr 70px 70px 70px 65px 100px auto; gap: 6px; margin-top: 8px; }\n    .price-form input, .price-form select {\n      padding: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; font-size: 11px;\n    }\n  </style>\n</head>\n<body data-initial-tab=\"overview\">\n  <div class=\"container\">\n    <header>\n      <div>\n        <div class=\"title\"><span>◈</span> AI HUB — Панель управления</div>\n        <div class=\"meta\" id=\"headerMeta\">Загрузка состояния...</div>\n      </div>\n      <button class=\"btn\" type=\"button\" id=\"btnRefresh\">Обновить</button>\n    </header>\n\n    <div class=\"tabs\">\n      <button class=\"tab-btn active\" type=\"button\" data-tab=\"overview\">Обзор</button>\n      <button class=\"tab-btn\" type=\"button\" data-tab=\"finance\">💰 Финансы</button>\n      <button class=\"tab-btn\" type=\"button\" data-tab=\"pricing\">💳 Тарифы и скорость</button>\n      <button class=\"tab-btn\" type=\"button\" data-tab=\"miniapp\">📱 Mini App</button>\n      <button class=\"tab-btn\" type=\"button\" data-tab=\"cloud\">☁️ Облако</button>\n    </div>\n\n    <!-- Вкладка 1: Обзор -->\n    <div class=\"tab-panel active\" id=\"panel-overview\">\n      <div class=\"grid\">\n        <div class=\"card\">\n          <h3>Telegram</h3>\n          <div class=\"value\" id=\"stTg\">—</div>\n          <div class=\"sub\" id=\"stPoll\">—</div>\n        </div>\n        <div class=\"card\">\n          <h3>Активный провайдер</h3>\n          <div class=\"value\" id=\"stProvider\">—</div>\n          <div class=\"sub\" id=\"stModel\">—</div>\n        </div>\n        <div class=\"card\">\n          <h3>Google Календарь</h3>\n          <div class=\"value\" id=\"stCal\">—</div>\n          <div class=\"sub\" id=\"stCalMeta\">—</div>\n        </div>\n      </div>\n\n      <div class=\"grid\">\n        <div class=\"card\">\n          <h3>GigaChat токены</h3>\n          <div class=\"value ok\" id=\"gigaToday\">0</div>\n          <div class=\"sub\" id=\"gigaSub\">Месяц: 0 · Запросов: 0</div>\n          <div class=\"bar-bg\"><div class=\"bar-fill\" id=\"gigaBar\" style=\"width:0%\"></div></div>\n        </div>\n        <div class=\"card\">\n          <h3>Arena API токены</h3>\n          <div class=\"value blue\" id=\"arenaToday\">0</div>\n          <div class=\"sub\" id=\"arenaSub\">Месяц: 0 · Тарифы не заданы</div>\n          <div class=\"bar-bg\"><div class=\"bar-fill blue\" id=\"arenaBar\" style=\"width:0%\"></div></div>\n        </div>\n        <div class=\"card\">\n          <h3>Локально и очередь</h3>\n          <div class=\"value\" id=\"localCount\">0</div>\n          <div class=\"sub\" id=\"queueSub\">В очереди: 0</div>\n        </div>\n      </div>\n\n      <div class=\"card\">\n        <h3>Переключатели</h3>\n        <div class=\"toggles\">\n          <div class=\"toggle-row\">\n            <span>GigaChat (вкл) / Arena API (выкл)</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgProvider\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Изменение календаря</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgCalWrite\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Подтверждение изменений (обязательно)</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgConfirm\" checked disabled><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Автомаршрутизация</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgAutoRoute\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Экономичный режим</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgEconomy\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Ежедневное расписание</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgDigest\"><span class=\"slider\"></span></label>\n          </div>\n          <div class=\"toggle-row\">\n            <span>Сохранять историю в Таблице</span>\n            <label class=\"switch\"><input type=\"checkbox\" id=\"tgHistory\"><span class=\"slider\"></span></label>\n          </div>\n        </div>\n        <div class=\"actions\">\n          <button class=\"btn\" type=\"button\" id=\"btnDiag\">Диагностика</button>\n          <button class=\"btn\" type=\"button\" id=\"btnExport\">Экспорт без секретов</button>\n          <button class=\"btn danger\" type=\"button\" id=\"btnClearHistory\">Очистить историю</button>\n        </div>\n        <div class=\"notice\" id=\"notice\"></div>\n      </div>\n\n      <div class=\"card\">\n        <h3>Последние операции</h3>\n        <div class=\"logs\" id=\"logsBox\"></div>\n      </div>\n    </div>\n\n    <!-- Вкладка 2: Финансы -->\n    <div class=\"tab-panel\" id=\"panel-finance\">\n      <div class=\"grid-2\">\n        <div class=\"card\">\n          <h3>🔵 Arena API (расчётный учёт)</h3>\n          <div class=\"field\"><label>Баланс (ручная синхронизация):</label><input type=\"text\" id=\"finArenaBal\" placeholder=\"например 50\"></div>\n          <div class=\"field\"><label>Валюта:</label><input type=\"text\" id=\"finCurrency\" value=\"USD\"></div>\n          <div class=\"field\"><label>Срок бонуса (опц.):</label><input type=\"text\" id=\"finBonusExp\" placeholder=\"YYYY-MM-DD\"></div>\n          <div class=\"field\"><label>Расход в сутки (лимит):</label><input type=\"text\" id=\"finDailyCap\" placeholder=\"без лимита\"></div>\n          <div class=\"field\"><label>Расход в месяц (лимит):</label><input type=\"text\" id=\"finMonthlyCap\" placeholder=\"без лимита\"></div>\n          <div class=\"field\"><label>Лимит на запрос:</label><input type=\"text\" id=\"finMaxReq\" placeholder=\"без лимита\"></div>\n          <div class=\"field\"><label>Мин. остаток:</label><input type=\"text\" id=\"finMinBal\" placeholder=\"без лимита\"></div>\n          <div class=\"sub\" id=\"finArenaSummary\">Расчётный остаток: —</div>\n          <div class=\"actions\">\n            <button class=\"btn primary\" type=\"button\" id=\"btnSyncArena\">Синхронизировать баланс</button>\n            <a class=\"btn\" href=\"https://platform.arena.ai\" target=\"_blank\" rel=\"noopener noreferrer\">Открыть кабинет Arena</a>\n          </div>\n        </div>\n\n        <div class=\"card\">\n          <h3>🟢 GigaChat</h3>\n          <div class=\"sub\" id=\"finGigaStatus\">Подключение: Не проверено</div>\n          <div class=\"sub\" id=\"finGigaPkg\">Остаток пакетов: —</div>\n          <div class=\"sub\" id=\"finGigaLocal\">Локальный лимит: —</div>\n          <div class=\"actions\">\n            <button class=\"btn\" type=\"button\" id=\"btnCheckGiga\">Проверить подключение</button>\n            <button class=\"btn\" type=\"button\" id=\"btnFetchGigaBal\">Получить баланс</button>\n            <button class=\"btn\" type=\"button\" id=\"btnInitLedger\">Обновить финансовую базу</button>\n          </div>\n        </div>\n      </div>\n\n      <div class=\"card\">\n        <h3>🛡 Безопасность финансов (ключи не отображаются)</h3>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkBlockUnknown\" checked><label for=\"chkBlockUnknown\">Блокировать неизвестные цены (Arena API)</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkNoAuto\" checked disabled><label for=\"chkNoAuto\">Не переключаться автоматически на Arena API (всегда включено)</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkNotify\" checked><label for=\"chkNotify\">Уведомлять о расходах</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkAlert50\" checked><label for=\"chkAlert50\">Предупреждение при 50%</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkAlert75\" checked><label for=\"chkAlert75\">Предупреждение при 75%</label></div>\n        <div class=\"check-row\"><input type=\"checkbox\" id=\"chkAlert90\" checked><label for=\"chkAlert90\">Предупреждение при 90%</label></div>\n        <div class=\"actions\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnSaveFinance\">СОХРАНИТЬ</button>\n        </div>\n        <div class=\"notice\" id=\"finNotice\"></div>\n      </div>\n    </div>\n\n    <!-- Вкладка 3: Тарифы и скорость -->\n    <div class=\"tab-panel\" id=\"panel-pricing\">\n      <div class=\"card\">\n        <h3>💳 Тарифы моделей (за 1M токенов, без выдуманных цен)</h3>\n        <div class=\"price-form\">\n          <select id=\"prProvider\">\n            <option value=\"arena\">arena</option>\n            <option value=\"gigachat\">gigachat</option>\n          </select>\n          <input type=\"text\" id=\"prModel\" placeholder=\"ID модели\">\n          <input type=\"text\" id=\"prIn\" placeholder=\"Вход\">\n          <input type=\"text\" id=\"prOut\" placeholder=\"Выход\">\n          <input type=\"text\" id=\"prCache\" placeholder=\"Кеш\">\n          <input type=\"text\" id=\"prCur\" value=\"USD\" placeholder=\"Валюта\">\n          <input type=\"text\" id=\"prSrc\" value=\"manual\" placeholder=\"Источник\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnAddPrice\">Сохранить</button>\n        </div>\n        <table>\n          <thead>\n            <tr><th>Провайдер</th><th>Модель</th><th>Вход</th><th>Выход</th><th>Кеш</th><th>Валюта</th><th>Источник</th><th></th></tr>\n          </thead>\n          <tbody id=\"priceRows\"></tbody>\n        </table>\n      </div>\n\n      <div class=\"card\">\n        <h3>⏱ Скорость обработки и задержка polling</h3>\n        <div id=\"speedBox\" class=\"sub\">Загрузка...</div>\n      </div>\n    </div>\n\n    <!-- Вкладка 4: Telegram Mini App -->\n    <div class=\"tab-panel\" id=\"panel-miniapp\">\n      <div class=\"card\">\n        <h3>📱 Настройки Telegram Mini App (v2.0)</h3>\n        <div class=\"check-row\">\n          <input type=\"checkbox\" id=\"maEnabled\">\n          <label for=\"maEnabled\">Включить Mini App (кнопка «🚀 Открыть AI Hub»)</label>\n        </div>\n        <div class=\"field\">\n          <label>Режим:</label>\n          <select id=\"maMode\">\n            <option value=\"keyboard\">keyboard (sendData, без сервера)</option>\n            <option value=\"backend\">backend (Live API с initData)</option>\n          </select>\n        </div>\n        <div class=\"field\">\n          <label>HTTPS URL приложения:</label>\n          <input type=\"text\" id=\"maUrl\" placeholder=\"https://example.pages.dev\" style=\"width: 300px;\">\n        </div>\n        <div class=\"check-row\">\n          <input type=\"checkbox\" id=\"maApprove\">\n          <label for=\"maApprove\">Подтверждаю этот точный HTTPS URL как разрешённый</label>\n        </div>\n        <div class=\"sub\" id=\"maStatusBox\">Состояние: —</div>\n        <div class=\"actions\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnMaSave\">Сохранить Mini App</button>\n          <button class=\"btn\" type=\"button\" id=\"btnMaCheck\">Проверить доступность</button>\n          <button class=\"btn\" type=\"button\" id=\"btnMaSendKb\">Отправить клавиатуру</button>\n          <button class=\"btn danger\" type=\"button\" id=\"btnMaDisable\">Отключить и вернуть обычную</button>\n        </div>\n        <div class=\"notice\" id=\"maNotice\"></div>\n      </div>\n\n      <div class=\"card\">\n        <h3>👛 Два кошелька Arena (ручная синхронизация, без хардкода)</h3>\n        <div class=\"field\">\n          <label>Arena Auto only:</label>\n          <input type=\"text\" id=\"wAutoAmt\" placeholder=\"например 50\">\n        </div>\n        <div class=\"field\">\n          <label>All models:</label>\n          <input type=\"text\" id=\"wAllAmt\" placeholder=\"например 25\">\n        </div>\n        <div class=\"sub\" id=\"wSummary\">Кошельки ещё не синхронизированы.</div>\n        <div class=\"actions\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnSyncWAuto\">Синхронизировать Auto</button>\n          <button class=\"btn primary\" type=\"button\" id=\"btnSyncWAll\">Синхронизировать All models</button>\n        </div>\n      </div>\n    </div>\n\n    <!-- Вкладка 5: Cloud Safety -->\n    <div class=\"tab-panel\" id=\"panel-cloud\">\n      <div class=\"card\">\n        <h3>☁️ Cloud Safety (GAS → Cloud)</h3>\n        <div class=\"sub\" id=\"csSummary\">Загрузка состояния…</div>\n        <div class=\"notice\" id=\"csNotice\"></div>\n        <div class=\"field\">\n          <label>Дневной лимит запросов:</label>\n          <input type=\"number\" id=\"csDaily\" min=\"0\" max=\"10000\" placeholder=\"100\">\n        </div>\n        <div class=\"field\">\n          <label>Месячный лимит запросов:</label>\n          <input type=\"number\" id=\"csMonthly\" min=\"0\" max=\"100000\" placeholder=\"2000\">\n        </div>\n        <div class=\"field\">\n          <label>Разрешено до (ГГГГ-ММ-ДД):</label>\n          <input type=\"text\" id=\"csUntil\" placeholder=\"YYYY-MM-DD\">\n        </div>\n        <div class=\"sub\">Источник биллинга Yandex Cloud: нет данных. Лимиты AI Hub не заменяют ограничения биллинга платформы.</div>\n        <div class=\"actions\">\n          <button class=\"btn primary\" type=\"button\" id=\"btnCsSave\">Сохранить лимиты</button>\n          <button class=\"btn\" type=\"button\" id=\"btnCsEnable\">Включить (с подтверждением)</button>\n          <button class=\"btn\" type=\"button\" id=\"btnCsDisable\">Отключить</button>\n          <button class=\"btn danger\" type=\"button\" id=\"btnCsStop\">🛑 Аварийная остановка</button>\n          <button class=\"btn\" type=\"button\" id=\"btnCsRecover\">Снять аварийную блокировку</button>\n        </div>\n      </div>\n    </div>\n  </div>\n\n  <script>\n    (function () {\n      function byId(id) { return document.getElementById(id); }\n\n      function showNotice(id, text) {\n        var el = byId(id);\n        el.textContent = text;\n        el.classList.add(\"show\");\n      }\n\n      function switchTab(tabName) {\n        var btns = document.querySelectorAll(\".tab-btn\");\n        var panels = document.querySelectorAll(\".tab-panel\");\n        btns.forEach(function (b) { b.classList.toggle(\"active\", b.getAttribute(\"data-tab\") === tabName); });\n        panels.forEach(function (p) { p.classList.toggle(\"active\", p.id === \"panel-\" + tabName); });\n      }\n\n      document.querySelectorAll(\".tab-btn\").forEach(function (btn) {\n        btn.addEventListener(\"click\", function () {\n          switchTab(btn.getAttribute(\"data-tab\"));\n        });\n      });\n\n      function renderOverview(state) {\n        if (!state) return;\n        byId(\"headerMeta\").textContent =\n          \"Версия \" + state.version + \" · \" + state.timezone +\n          \" · Триггеры: \" + (state.triggersActive ? \"активны\" : \"остановлены\");\n\n        var tgOk = state.secretsConfigured && state.secretsConfigured.botToken;\n        var ownerOk = state.secretsConfigured && state.secretsConfigured.ownerLinked;\n        byId(\"stTg\").textContent = tgOk ? (ownerOk ? \"Подключён\" : \"Ждёт привязки\") : \"Не настроен\";\n        byId(\"stTg\").className = \"value \" + (tgOk ? (ownerOk ? \"ok\" : \"warn\") : \"err\");\n        byId(\"stPoll\").textContent = \"Последний опрос: \" + (state.lastPollAt ? state.lastPollAt.slice(0, 19).replace(\"T\", \" \") : \"—\");\n\n        var isArena = state.provider === \"arena\";\n        byId(\"stProvider\").textContent = isArena ? \"Arena API\" : \"GigaChat\";\n        byId(\"stProvider\").className = \"value \" + (isArena ? \"blue\" : \"ok\");\n        byId(\"stModel\").textContent = \"Модель: \" + (state.activeModel || \"—\");\n\n        byId(\"stCal\").textContent = state.calendars.length + \" шт.\";\n        byId(\"stCalMeta\").textContent = (state.calendarWrite ? \"Чтение и запись\" : \"Только чтение\") +\n          \" · v3 API: \" + (state.advancedCalendarApi ? \"вкл\" : \"выкл\");\n\n        var g = state.stats.giga;\n        byId(\"gigaToday\").textContent = g.today + \" / \" + g.dailyLimit;\n        byId(\"gigaSub\").textContent = \"Месяц: \" + g.month + \" / \" + g.monthlyLimit + \" · Запросов: \" + g.calls;\n        byId(\"gigaBar\").style.width = Math.min(100, Math.round((g.today / Math.max(1, g.dailyLimit)) * 100)) + \"%\";\n\n        var a = state.stats.arena;\n        byId(\"arenaToday\").textContent = a.today + \" / \" + a.dailyLimit;\n        byId(\"arenaSub\").textContent = \"Месяц: \" + a.month + \" / \" + a.monthlyLimit;\n        byId(\"arenaBar\").style.width = Math.min(100, Math.round((a.today / Math.max(1, a.dailyLimit)) * 100)) + \"%\";\n\n        byId(\"localCount\").textContent = String(state.stats.localCommands || 0);\n        byId(\"queueSub\").textContent = \"В очереди: \" + state.queueCount +\n          \" · Таблица: \" + (state.sheetConnected ? \"подключена\" : \"нет\");\n\n        byId(\"tgProvider\").checked = !isArena;\n        byId(\"tgCalWrite\").checked = Boolean(state.calendarWrite);\n        byId(\"tgConfirm\").checked = true;\n        byId(\"tgAutoRoute\").checked = Boolean(state.autoRoute);\n        byId(\"tgEconomy\").checked = Boolean(state.economyMode);\n        byId(\"tgDigest\").checked = Boolean(state.dailyDigestEnabled);\n        byId(\"tgHistory\").checked = Boolean(state.historyEnabled);\n\n        var logsBox = byId(\"logsBox\");\n        logsBox.textContent = \"\";\n        var logs = state.recentLogs || [];\n        if (!logs.length) {\n          var empty = document.createElement(\"div\");\n          empty.className = \"sub\";\n          empty.textContent = \"Журнал пока пуст.\";\n          logsBox.appendChild(empty);\n        } else {\n          logs.forEach(function (item) {\n            var row = document.createElement(\"div\");\n            row.className = \"log-item\";\n            var left = document.createElement(\"span\");\n            left.textContent = \"[\" + item.type + \"] \" + item.summary;\n            var right = document.createElement(\"span\");\n            right.className = item.status === \"error\" ? \"err\" : \"sub\";\n            right.textContent = (item.at || \"\").slice(11, 19);\n            row.appendChild(left);\n            row.appendChild(right);\n            logsBox.appendChild(row);\n          });\n        }\n      }\n\n      function renderFinance(fin) {\n        if (!fin) return;\n        byId(\"finCurrency\").value = fin.arena.currency || \"USD\";\n        byId(\"finBonusExp\").value = fin.arena.bonusExpiresAt || \"\";\n        byId(\"finDailyCap\").value = fin.arena.dailySpendLimit || \"\";\n        byId(\"finMonthlyCap\").value = fin.arena.monthlySpendLimit || \"\";\n        byId(\"finMaxReq\").value = fin.arena.maxRequestCost || \"\";\n        byId(\"finMinBal\").value = fin.arena.minBalance || \"\";\n        byId(\"finArenaSummary\").textContent =\n          \"Расчётный остаток: \" + (fin.arena.balance !== null ? fin.arena.balanceFormatted : \"не синхронизирован\") +\n          \" · Расходы: \" + fin.arena.knownSpentFormatted +\n          \" · Запросов без цены: \" + fin.arena.unknownCosts +\n          \" · База FinanceTransactions: \" + (fin.arena.initialized ? \"готова\" : \"не инициализирована\");\n\n        byId(\"finGigaStatus\").textContent = \"Ключ GIGA_AUTH: \" + (fin.giga.configured ? \"сохранён\" : \"не указан\") +\n          \" · Scope: \" + (fin.giga.scope || \"—\");\n        byId(\"finGigaLocal\").textContent = \"Локальный лимит: \" + fin.giga.dailyUsed + \" / \" + fin.giga.dailyLimit + \" (день), \" +\n          fin.giga.monthlyUsed + \" / \" + fin.giga.monthlyLimit + \" (месяц)\";\n\n        byId(\"chkBlockUnknown\").checked = Boolean(fin.safety.blockUnknownPricing);\n        byId(\"chkNotify\").checked = Boolean(fin.safety.notifyExpenses);\n        byId(\"chkAlert50\").checked = Boolean(fin.safety.alert50);\n        byId(\"chkAlert75\").checked = Boolean(fin.safety.alert75);\n        byId(\"chkAlert90\").checked = Boolean(fin.safety.alert90);\n\n        var tbody = byId(\"priceRows\");\n        tbody.textContent = \"\";\n        (fin.prices || []).forEach(function (p) {\n          var tr = document.createElement(\"tr\");\n          [p.provider, p.model, String(p.input), String(p.output), p.cachedInput === null ? \"—\" : String(p.cachedInput), p.currency, p.source].forEach(function (val) {\n            var td = document.createElement(\"td\");\n            td.textContent = val;\n            tr.appendChild(td);\n          });\n          var tdDel = document.createElement(\"td\");\n          var btn = document.createElement(\"button\");\n          btn.type = \"button\";\n          btn.className = \"btn danger\";\n          btn.textContent = \"×\";\n          btn.addEventListener(\"click\", function () {\n            google.script.run.withSuccessHandler(function (res) {\n              if (res && res.ok) renderFinance(res.finance);\n            }).dash_deleteModelPrice(p.provider, p.model);\n          });\n          tdDel.appendChild(btn);\n          tr.appendChild(tdDel);\n          tbody.appendChild(tr);\n        });\n\n        var sp = fin.speed;\n        if (!sp || !sp.count) {\n          byId(\"speedBox\").textContent = \"Замеров задержек пока нет.\";\n        } else {\n          byId(\"speedBox\").textContent =\n            \"Замеров: \" + sp.count +\n            \" · Ожидание polling: ср. \" + (sp.pollingDelay.avg / 1000).toFixed(1) + \" с (p95: \" + (sp.pollingDelay.p95 / 1000).toFixed(1) + \" с)\" +\n            \" · Локально: ср. \" + sp.localTotal.avg + \" мс (p95: \" + sp.localTotal.p95 + \" мс)\" +\n            \" · LLM: ср. \" + sp.llmTotal.avg + \" мс\" +\n            \" · Отправка TG: ср. \" + sp.sendDuration.avg + \" мс\" +\n            \" · Ошибок: \" + sp.errors;\n        }\n      }\n\n      function bindToggle(elId, key, mapFn) {\n        byId(elId).addEventListener(\"change\", function () {\n          var val = mapFn ? mapFn(this.checked) : this.checked;\n          google.script.run.withSuccessHandler(function (res) {\n            if (res && res.ok) renderOverview(res.state);\n            else {\n              showNotice(\"notice\", \"⚠️ \" + (res ? res.error : \"Не удалось обновить настройку.\"));\n              loadAll();\n            }\n          }).dash_toggle(key, val);\n        });\n      }\n\n      function renderMiniApp(data) {\n        if (!data) return;\n        var ma = data.miniApp || {};\n        byId(\"maEnabled\").checked = Boolean(ma.enabled);\n        byId(\"maMode\").value = ma.mode === \"backend\" ? \"backend\" : \"keyboard\";\n        byId(\"maUrl\").value = ma.url || \"\";\n        byId(\"maApprove\").checked = Boolean(ma.urlApproved);\n        byId(\"maStatusBox\").textContent =\n          \"Состояние: \" + (ma.enabled ? \"включено\" : \"отключено\") +\n          \" · Режим: \" + (ma.mode || \"keyboard\") +\n          \" · HTTPS валиден: \" + (ma.urlValidHttps ? \"да\" : \"нет\") +\n          \" · URL подтверждён: \" + (ma.urlApproved ? \"да\" : \"нет\");\n\n        var ws = data.wallets || {};\n        var autoText = ws.auto ? (ws.auto.amount + \" \" + ws.auto.currency) : \"—\";\n        var allText = ws.all ? (ws.all.amount + \" \" + ws.all.currency) : \"—\";\n        var totText = ws.total !== null && ws.total !== undefined ? (ws.total + \" \" + ws.currency) : \"—\";\n        byId(\"wSummary\").textContent =\n          \"Arena Auto only: \" + autoText + \" · All models: \" + allText + \" · Сумма: \" + totText;\n      }\n\n      function loadAll() {\n        google.script.run.withSuccessHandler(renderOverview).dash_getState();\n        google.script.run.withSuccessHandler(renderFinance).dash_getFinanceState();\n        google.script.run.withSuccessHandler(renderMiniApp).dash_getMiniAppState();\n      }\n\n      bindToggle(\"tgProvider\", \"provider\", function (c) { return c ? \"giga\" : \"arena\"; });\n      bindToggle(\"tgCalWrite\", \"calendarWrite\");\n      bindToggle(\"tgAutoRoute\", \"autoRoute\");\n      bindToggle(\"tgEconomy\", \"economyMode\");\n      bindToggle(\"tgDigest\", \"dailyDigestEnabled\");\n      bindToggle(\"tgHistory\", \"historyEnabled\");\n\n      byId(\"btnRefresh\").addEventListener(\"click\", loadAll);\n      byId(\"btnDiag\").addEventListener(\"click\", function () {\n        showNotice(\"notice\", \"Проверяю подключения...\");\n        google.script.run.withSuccessHandler(function (d) {\n          showNotice(\"notice\",\n            \"Telegram: \" + (d.telegram.ok ? (\"OK @\" + d.telegram.username) : d.telegram.error) + \"\\n\" +\n            \"GigaChat: \" + (d.gigachat.ok ? \"OK\" : d.gigachat.error) + \"\\n\" +\n            \"Arena API: \" + d.arena.status + \"\\n\" +\n            \"Календарей: \" + d.calendars.count + \" · v3 API: \" + (d.calendars.advancedApi ? \"вкл\" : \"выкл\")\n          );\n        }).dash_diagnostics();\n      });\n      byId(\"btnExport\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (data) {\n          showNotice(\"notice\", JSON.stringify(data, null, 2));\n        }).dash_exportSafe();\n      });\n      byId(\"btnClearHistory\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderOverview(res.state);\n            showNotice(\"notice\", \"История диалогов очищена.\");\n          }\n        }).dash_clearHistory();\n      });\n\n      byId(\"btnSyncArena\").addEventListener(\"click\", function () {\n        var amount = byId(\"finArenaBal\").value.trim();\n        var cur = byId(\"finCurrency\").value.trim() || \"USD\";\n        var exp = byId(\"finBonusExp\").value.trim();\n        if (!amount) {\n          showNotice(\"finNotice\", \"Введите фактический баланс из личного кабинета Arena.\");\n          return;\n        }\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderFinance(res.finance);\n            byId(\"finArenaBal\").value = \"\";\n            showNotice(\"finNotice\", \"✅ Баланс Arena синхронизирован вручную (\" + res.result.balance + \" \" + res.result.currency + \").\");\n          } else {\n            showNotice(\"finNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка синхронизации.\"));\n          }\n        }).dash_syncBalance(\"arena\", amount, cur, exp, true);\n      });\n\n      byId(\"btnSaveFinance\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderFinance(res.finance);\n            showNotice(\"finNotice\", \"✅ Финансовые настройки сохранены.\");\n          } else {\n            showNotice(\"finNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка сохранения.\"));\n          }\n        }).dash_saveFinanceSettings({\n          confirmed: true,\n          currency: byId(\"finCurrency\").value.trim(),\n          bonusExpiresAt: byId(\"finBonusExp\").value.trim(),\n          dailySpendLimit: byId(\"finDailyCap\").value.trim(),\n          monthlySpendLimit: byId(\"finMonthlyCap\").value.trim(),\n          maxRequestCost: byId(\"finMaxReq\").value.trim(),\n          minBalance: byId(\"finMinBal\").value.trim(),\n          blockUnknownPricing: byId(\"chkBlockUnknown\").checked,\n          notifyExpenses: byId(\"chkNotify\").checked,\n          alert50: byId(\"chkAlert50\").checked,\n          alert75: byId(\"chkAlert75\").checked,\n          alert90: byId(\"chkAlert90\").checked\n        });\n      });\n\n      byId(\"btnCheckGiga\").addEventListener(\"click\", function () {\n        showNotice(\"finNotice\", \"Проверяю GigaChat (без генерации)...\");\n        google.script.run.withSuccessHandler(function (res) {\n          showNotice(\"finNotice\", res && res.report ? res.report : \"Ошибка диагностики.\");\n        }).dash_checkGiga();\n      });\n\n      byId(\"btnFetchGigaBal\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok && res.balance && res.balance.available) {\n            var text = res.balance.packages.map(function (p) { return p.name + \": \" + p.remaining; }).join(\" · \");\n            byId(\"finGigaPkg\").textContent = \"Остаток пакетов: \" + text;\n            showNotice(\"finNotice\", \"✅ Пакеты GigaChat обновлены.\");\n          } else {\n            var reason = res && res.balance ? res.balance.reason : (res && res.error || \"недоступен\");\n            byId(\"finGigaPkg\").textContent = \"Остаток пакетов: недоступен (\" + reason + \")\";\n            showNotice(\"finNotice\", \"⚪ Автоматический баланс недоступен: \" + reason);\n          }\n        }).dash_fetchGigaBalance();\n      });\n\n      byId(\"btnInitLedger\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderFinance(res.finance);\n            showNotice(\"finNotice\", \"✅ Финансовая база FinanceTransactions готова.\");\n          } else {\n            showNotice(\"finNotice\", \"⚠️ \" + (res ? res.error : \"Таблица не привязана.\"));\n          }\n        }).dash_initFinanceLedger();\n      });\n\n      byId(\"btnAddPrice\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderFinance(res.finance);\n            byId(\"prModel\").value = \"\";\n            byId(\"prIn\").value = \"\";\n            byId(\"prOut\").value = \"\";\n            byId(\"prCache\").value = \"\";\n          } else {\n            showNotice(\"finNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка сохранения тарифа.\"));\n          }\n        }).dash_saveModelPrice(\n          byId(\"prProvider\").value,\n          byId(\"prModel\").value.trim(),\n          byId(\"prIn\").value.trim(),\n          byId(\"prOut\").value.trim(),\n          byId(\"prCache\").value.trim(),\n          byId(\"prCur\").value.trim() || \"USD\",\n          byId(\"prSrc\").value.trim() || \"manual\"\n        );\n      });\n\n      byId(\"btnMaSave\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderMiniApp({ miniApp: res.miniApp, wallets: null });\n            loadAll();\n            showNotice(\"maNotice\", \"✅ Настройки Mini App сохранены.\");\n          } else {\n            showNotice(\"maNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка сохранения Mini App.\"));\n          }\n        }).dash_saveMiniAppSettings({\n          enabled: byId(\"maEnabled\").checked,\n          mode: byId(\"maMode\").value,\n          url: byId(\"maUrl\").value.trim(),\n          approveUrl: byId(\"maApprove\").checked\n        });\n      });\n\n      byId(\"btnMaCheck\").addEventListener(\"click\", function () {\n        showNotice(\"maNotice\", \"Проверяю доступность HTTPS URL...\");\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            showNotice(\"maNotice\", \"✅ URL доступен (HTTP \" + res.status + \").\");\n          } else {\n            showNotice(\"maNotice\", \"⚠️ \" + (res && res.error ? res.error : (\"HTTP \" + (res && res.status || \"?\"))));\n          }\n        }).dash_checkMiniAppUrl(byId(\"maUrl\").value.trim());\n      });\n\n      byId(\"btnMaSendKb\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          showNotice(\"maNotice\", res && res.ok ? \"✅ Клавиатура отправлена в Telegram.\" : (\"⚠️ \" + (res ? res.error : \"Ошибка\")));\n        }).dash_sendMiniAppKeyboard();\n      });\n\n      byId(\"btnMaDisable\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            renderMiniApp({ miniApp: res.miniApp, wallets: null });\n            loadAll();\n            showNotice(\"maNotice\", \"✅ Mini App отключено, обычная клавиатура восстановлена.\");\n          }\n        }).dash_disableMiniApp();\n      });\n\n      byId(\"btnSyncWAuto\").addEventListener(\"click\", function () {\n        var amt = byId(\"wAutoAmt\").value.trim();\n        if (!amt) { showNotice(\"maNotice\", \"Введите остаток Arena Auto only.\"); return; }\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            byId(\"wAutoAmt\").value = \"\";\n            loadAll();\n            showNotice(\"maNotice\", \"✅ Кошелёк Arena Auto синхронизирован.\");\n          } else {\n            showNotice(\"maNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка\"));\n          }\n        }).dash_syncArenaWallet(\"auto\", amt, \"USD\", true);\n      });\n\n      byId(\"btnSyncWAll\").addEventListener(\"click\", function () {\n        var amt = byId(\"wAllAmt\").value.trim();\n        if (!amt) { showNotice(\"maNotice\", \"Введите остаток All models.\"); return; }\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.ok) {\n            byId(\"wAllAmt\").value = \"\";\n            loadAll();\n            showNotice(\"maNotice\", \"✅ Кошелёк All models синхронизирован.\");\n          } else {\n            showNotice(\"maNotice\", \"⚠️ \" + (res ? res.error : \"Ошибка\"));\n          }\n        }).dash_syncArenaWallet(\"all\", amt, \"USD\", true);\n      });\n\n      function renderCloudSafety(cs) {\n        if (!cs) return;\n        byId(\"csSummary\").textContent =\n          \"Статус: \" + (cs.enabled ? \"включено\" : \"выключено\") +\n          \" · Авария: \" + (cs.emergencyStop ? \"АКТИВНА\" : \"нет\") +\n          \" · Relay: \" + (cs.relayConfigured ? \"настроен\" : \"не подключён\") +\n          \" · Сегодня: \" + cs.dailyRequests + \"/\" + cs.dailyLimit +\n          \" · Месяц: \" + cs.monthlyRequests + \"/\" + cs.monthlyLimit +\n          (cs.lastError ? (\" · Последняя ошибка: \" + cs.lastError) : \"\");\n        byId(\"csDaily\").value = cs.dailyLimit;\n        byId(\"csMonthly\").value = cs.monthlyLimit;\n        byId(\"csUntil\").value = cs.allowedUntil ? String(cs.allowedUntil).slice(0, 10) : \"\";\n      }\n\n      byId(\"btnCsSave\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);\n          showNotice(\"csNotice\", res && res.ok ? \"✅ Лимиты Cloud Safety сохранены.\" : (\"⚠️ \" + (res ? res.error : \"Ошибка\")));\n        }).dash_cloudUpdateLimits(byId(\"csDaily\").value, byId(\"csMonthly\").value, byId(\"csUntil\").value.trim(), true, \"ui_\" + Date.now());\n      });\n\n      byId(\"btnCsEnable\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);\n          showNotice(\"csNotice\", res && res.ok ? \"✅ Разрешение GAS → Cloud включено.\" : (\"⚠️ \" + (res ? res.error : \"Ошибка\")));\n        }).dash_cloudSetEnabled(true, byId(\"csUntil\").value.trim(), true);\n      });\n\n      byId(\"btnCsDisable\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);\n          showNotice(\"csNotice\", \"✅ Обращения к облаку отключены.\");\n        }).dash_cloudSetEnabled(false, \"\", true);\n      });\n\n      byId(\"btnCsStop\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);\n          showNotice(\"csNotice\", \"🛑 Аварийная остановка активирована.\");\n        }).dash_cloudEmergencyStop();\n      });\n\n      byId(\"btnCsRecover\").addEventListener(\"click\", function () {\n        google.script.run.withSuccessHandler(function (res) {\n          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);\n          showNotice(\"csNotice\", res && res.ok ? \"✅ Аварийная блокировка снята (облако остаётся выключенным).\" : (\"⚠️ \" + (res ? res.error : \"Ошибка\")));\n        }).dash_cloudRecoverStop(true);\n      });\n\n      var initTab = document.body.getAttribute(\"data-initial-tab\") || \"overview\";\n      switchTab(initTab);\n      loadAll();\n      google.script.run.withSuccessHandler(renderCloudSafety).dash_getCloudSafetyState();\n    })();\n  </script>\n</body>\n</html>\n"
 };
 
 /**
@@ -1884,6 +1884,24 @@ const AIHubKeyboard = {
         ],
         [
           { text: "❌ Отменить", callback_data: "draft:" + draftId + ":cancel" }
+        ]
+      ]
+    };
+  },
+
+  cloudMenu() {
+    return {
+      inline_keyboard: [
+        [
+          { text: "📊 Статус", callback_data: "cloud:status" },
+          { text: "⚙️ Лимиты", callback_data: "cloud:limits" }
+        ],
+        [
+          { text: "📈 Использование", callback_data: "cloud:usage" },
+          { text: "⏸ Отключить", callback_data: "cloud:off" }
+        ],
+        [
+          { text: "🛑 Аварийная остановка", callback_data: "cloud:stop" }
         ]
       ]
     };
@@ -4694,6 +4712,519 @@ var AIHubGigaModelRouter = (function () {
     getRoles: getRoles,
     resolveApiModel: resolveApiModel,
     recommend: recommend
+  };
+})();
+
+// ====================================================================
+// МОДУЛЬ: src/CloudSafety.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.2.0-rc2 — Cloud Safety Engine
+ *
+ * Локальный защитный контур исходящих обращений Google Apps Script → Cloud.
+ * ВАЖНО: не является ограничителем биллинга Yandex Cloud или другой платформы.
+ *
+ * Гарантии:
+ * - По умолчанию все облачные запросы ЗАПРЕЩЕНЫ (enabled: false).
+ * - Консервативные лимиты: 100/день, 2000/месяц.
+ * - Нет хардкода персональных дат гранта — allowedUntil задаётся владельцем.
+ * - Идемпотентность по operationId (reserveRequest) и configId (updateLimits).
+ * - Без вложенных LockService-блокировок.
+ * - Подтверждаемое восстановление после аварийной остановки (enabled остаётся false).
+ * - Повреждённое хранилище переводит систему в безопасный отказ (fail-closed).
+ */
+
+var AIHubCloudSafety = (function () {
+  'use strict';
+
+  var STORAGE_KEY = 'AIHUB_CLOUD_SAFETY_V22';
+  var MAX_SEEN_OPS = 200;
+  var MAX_CONFIG_IDS = 100;
+  var MAX_DAILY_LIMIT = 10000;
+  var MAX_MONTHLY_LIMIT = 100000;
+  var COOLDOWN_MS = 10 * 60 * 1000;
+
+  function properties() {
+    return PropertiesService.getScriptProperties();
+  }
+
+  function timezone() {
+    return (typeof AIHubConfig !== 'undefined' && AIHubConfig.timezone)
+      ? AIHubConfig.timezone()
+      : 'Asia/Krasnoyarsk';
+  }
+
+  function dateKey(now) {
+    return Utilities.formatDate(now || new Date(), timezone(), 'yyyy-MM-dd');
+  }
+
+  function monthKey(now) {
+    return Utilities.formatDate(now || new Date(), timezone(), 'yyyy-MM');
+  }
+
+  function parseAllowedUntil(value) {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    var raw = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      var d = new Date(raw + 'T23:59:59+07:00');
+      if (isNaN(d.getTime())) return null;
+      return { ymd: raw, iso: d.toISOString(), ms: d.getTime() };
+    }
+    var ms = Date.parse(raw);
+    if (!Number.isFinite(ms)) return null;
+    return { ymd: Utilities.formatDate(new Date(ms), timezone(), 'yyyy-MM-dd'), iso: new Date(ms).toISOString(), ms: ms };
+  }
+
+  function newState(now) {
+    var ts = now || new Date();
+    return {
+      version: 1,
+      enabled: false,
+      emergencyStop: false,
+      allowedUntil: null,
+      dailyLimit: 100,
+      monthlyLimit: 2000,
+      dailyRequests: 0,
+      monthlyRequests: 0,
+      day: dateKey(ts),
+      month: monthKey(ts),
+      consecutiveErrors: 0,
+      cooldownUntil: null,
+      lastRequestAt: null,
+      lastError: null,
+      seenOperationIds: [],
+      appliedConfigIds: [],
+      financialSource: 'manual_unknown',
+      updatedAt: ts.toISOString()
+    };
+  }
+
+  // Внутренние хелперы НИКОГДА не захватывают LockService (нет вложенных блокировок).
+  function _read(now) {
+    var raw = properties().getProperty(STORAGE_KEY);
+    if (!raw) return newState(now);
+    var state;
+    try {
+      state = JSON.parse(raw);
+    } catch (error) {
+      throw new Error('CLOUD_SAFETY_STORAGE_INVALID');
+    }
+    if (
+      !state ||
+      typeof state.enabled !== 'boolean' ||
+      typeof state.emergencyStop !== 'boolean' ||
+      !Number.isSafeInteger(state.dailyLimit) ||
+      !Number.isSafeInteger(state.monthlyLimit) ||
+      !Number.isSafeInteger(state.dailyRequests) ||
+      !Number.isSafeInteger(state.monthlyRequests) ||
+      !Number.isSafeInteger(state.consecutiveErrors) ||
+      state.dailyLimit < 0 ||
+      state.monthlyLimit < 0 ||
+      state.dailyRequests < 0 ||
+      state.monthlyRequests < 0 ||
+      state.consecutiveErrors < 0
+    ) {
+      throw new Error('CLOUD_SAFETY_STATE_INVALID');
+    }
+    if (!Array.isArray(state.seenOperationIds)) state.seenOperationIds = [];
+    if (!Array.isArray(state.appliedConfigIds)) state.appliedConfigIds = [];
+    return state;
+  }
+
+  function _save(state, now) {
+    state.updatedAt = (now || new Date()).toISOString();
+    properties().setProperty(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function _rotateCounters(state, now) {
+    var ts = now || new Date();
+    var day = dateKey(ts);
+    var month = monthKey(ts);
+    if (state.day !== day) {
+      state.day = day;
+      state.dailyRequests = 0;
+    }
+    if (state.month !== month) {
+      state.month = month;
+      state.monthlyRequests = 0;
+    }
+    return state;
+  }
+
+  function _evaluate(state, now) {
+    var ts = now || new Date();
+    if (state.emergencyStop) {
+      return { allowed: false, code: 'CLOUD_EMERGENCY_STOP' };
+    }
+    if (!state.enabled) {
+      return { allowed: false, code: 'CLOUD_DISABLED' };
+    }
+    var relayOn = typeof AIHubConfig !== 'undefined' && AIHubConfig.get('GIGA_RELAY_ENABLED', 'false') === 'true';
+    var relayUrl = typeof AIHubConfig !== 'undefined' ? String(AIHubConfig.get('GIGA_RELAY_URL', '') || '').trim() : '';
+    if (!relayOn || !relayUrl) {
+      return { allowed: false, code: 'CLOUD_RELAY_NOT_CONFIGURED' };
+    }
+    if (!state.allowedUntil || !Number.isFinite(Date.parse(state.allowedUntil))) {
+      return { allowed: false, code: 'CLOUD_APPROVAL_REQUIRED' };
+    }
+    if (ts.getTime() >= Date.parse(state.allowedUntil)) {
+      return { allowed: false, code: 'CLOUD_APPROVAL_EXPIRED' };
+    }
+    if (state.cooldownUntil) {
+      var cdMs = Date.parse(state.cooldownUntil);
+      if (!Number.isFinite(cdMs) || ts.getTime() < cdMs) {
+        return { allowed: false, code: 'CLOUD_COOLDOWN' };
+      }
+    }
+    if (state.dailyRequests >= state.dailyLimit) {
+      return { allowed: false, code: 'CLOUD_DAILY_LIMIT' };
+    }
+    if (state.monthlyRequests >= state.monthlyLimit) {
+      return { allowed: false, code: 'CLOUD_MONTHLY_LIMIT' };
+    }
+    return { allowed: true, code: 'OK' };
+  }
+
+  function _safeReadForStatus(now) {
+    try {
+      var state = _rotateCounters(_read(now), now);
+      return { ok: true, state: state, check: _evaluate(state, now) };
+    } catch (e) {
+      return { ok: false, error: e.message || 'CLOUD_SAFETY_STORAGE_INVALID' };
+    }
+  }
+
+  function reserveRequest(operationId, now) {
+    if (typeof operationId !== 'string' || !operationId.trim() || operationId.length > 128) {
+      return { allowed: false, code: 'INVALID_OPERATION_ID' };
+    }
+    var opId = operationId.trim();
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(3000)) {
+      return { allowed: false, code: 'CLOUD_LOCK_BUSY' };
+    }
+    try {
+      var ts = now || new Date();
+      var state;
+      try {
+        state = _rotateCounters(_read(ts), ts);
+      } catch (e) {
+        return { allowed: false, code: 'CLOUD_SAFETY_STORAGE_INVALID' };
+      }
+      if (state.seenOperationIds.indexOf(opId) >= 0) {
+        return { allowed: false, code: 'DUPLICATE_OPERATION' };
+      }
+      var check = _evaluate(state, ts);
+      if (!check.allowed) {
+        return check;
+      }
+      state.dailyRequests += 1;
+      state.monthlyRequests += 1;
+      state.lastRequestAt = ts.toISOString();
+      state.seenOperationIds.push(opId);
+      if (state.seenOperationIds.length > MAX_SEEN_OPS) {
+        state.seenOperationIds = state.seenOperationIds.slice(-MAX_SEEN_OPS);
+      }
+      _save(state, ts);
+      return {
+        allowed: true,
+        code: 'RESERVED',
+        operationId: opId,
+        remainingToday: Math.max(0, state.dailyLimit - state.dailyRequests),
+        remainingMonth: Math.max(0, state.monthlyLimit - state.monthlyRequests)
+      };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
+  function reportResult(success, errorCode, now) {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      var ts = now || new Date();
+      var state = _read(ts);
+      if (success === true) {
+        state.consecutiveErrors = 0;
+        state.cooldownUntil = null;
+        state.lastError = null;
+      } else {
+        state.consecutiveErrors += 1;
+        state.lastError = (typeof errorCode === 'string' && /^[A-Z0-9_]{1,64}$/.test(errorCode))
+          ? errorCode
+          : 'CLOUD_ERROR';
+        if (state.consecutiveErrors >= 3) {
+          state.cooldownUntil = new Date(ts.getTime() + COOLDOWN_MS).toISOString();
+        }
+      }
+      _save(state, ts);
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
+  function disable(now) {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      var ts = now || new Date();
+      var state = _read(ts);
+      state.enabled = false;
+      _save(state, ts);
+      return { ok: true, enabled: false, message: 'Обращения к облаку отключены. Локальный бот продолжает работать.' };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
+  function emergencyStop(now) {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      var ts = now || new Date();
+      var state = _read(ts);
+      state.emergencyStop = true;
+      state.enabled = false;
+      state.lastError = 'EMERGENCY_STOP';
+      _save(state, ts);
+      return {
+        ok: true,
+        success: true,
+        enabled: false,
+        emergencyStop: true,
+        message: '🛑 Аварийная остановка облака выполнена. Локальные команды календаря и финансов работают штатно.'
+      };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
+  function recoverEmergencyStop(options, now) {
+    var opts = options || {};
+    if (opts.ownerConfirmed !== true) {
+      return { ok: false, code: 'OWNER_CONFIRMATION_REQUIRED', error: 'Требуется явное подтверждение владельца.' };
+    }
+    var lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      var ts = now || new Date();
+      var state = _read(ts);
+      state.emergencyStop = false;
+      state.enabled = false; // После снятия аварии облако остаётся ВЫКЛ до отдельного включения!
+      state.consecutiveErrors = 0;
+      state.cooldownUntil = null;
+      _save(state, ts);
+      return {
+        ok: true,
+        emergencyStop: false,
+        enabled: false,
+        message: 'Аварийная блокировка снята. Облако остаётся выключенным — включите его отдельно после проверки.'
+      };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
+  function setEnabled(enabled, options, now) {
+    var opts = options || {};
+    if (enabled === false) {
+      return disable(now);
+    }
+    if (opts.ownerConfirmed !== true) {
+      return { ok: false, code: 'OWNER_CONFIRMATION_REQUIRED', error: 'Требуется подтверждение владельца.' };
+    }
+    var lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      var ts = now || new Date();
+      var state = _read(ts);
+      if (state.emergencyStop) {
+        return { ok: false, code: 'CLOUD_EMERGENCY_STOP', error: 'Сначала снимите аварийную остановку.' };
+      }
+      if (opts.allowedUntil) {
+        var parsed = parseAllowedUntil(opts.allowedUntil);
+        if (!parsed || parsed.ms <= ts.getTime()) {
+          return { ok: false, code: 'INVALID_ALLOWED_UNTIL', error: 'Укажите будущую дату окончания разрешения (ГГГГ-ММ-ДД).' };
+        }
+        state.allowedUntil = parsed.iso;
+      }
+      if (!state.allowedUntil || Date.parse(state.allowedUntil) <= ts.getTime()) {
+        return { ok: false, code: 'CLOUD_APPROVAL_REQUIRED', error: 'Задайте дату окончания разрешения на использование облака.' };
+      }
+      state.enabled = true;
+      _save(state, ts);
+      return { ok: true, enabled: true, allowedUntil: state.allowedUntil };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
+  function updateLimits(input, options, now) {
+    var opts = options || {};
+    if (opts.ownerConfirmed !== true) {
+      return { ok: false, code: 'OWNER_CONFIRMATION_REQUIRED', error: 'Требуется подтверждение владельца.' };
+    }
+    var daily = Number(input && input.dailyLimit);
+    var monthly = Number(input && input.monthlyLimit);
+    if (!Number.isSafeInteger(daily) || daily < 0 || daily > MAX_DAILY_LIMIT) {
+      return { ok: false, code: 'INVALID_DAILY_LIMIT', error: 'Дневной лимит должен быть целым числом от 0 до ' + MAX_DAILY_LIMIT + '.' };
+    }
+    if (!Number.isSafeInteger(monthly) || monthly < 0 || monthly > MAX_MONTHLY_LIMIT || monthly < daily) {
+      return { ok: false, code: 'INVALID_MONTHLY_LIMIT', error: 'Месячный лимит должен быть ≥ дневного и ≤ ' + MAX_MONTHLY_LIMIT + '.' };
+    }
+    var parsedUntil = null;
+    if (input && input.allowedUntil) {
+      parsedUntil = parseAllowedUntil(input.allowedUntil);
+      if (!parsedUntil) {
+        return { ok: false, code: 'INVALID_ALLOWED_UNTIL', error: 'Некорректная дата окончания разрешения.' };
+      }
+    }
+
+    var lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      var ts = now || new Date();
+      var state = _read(ts);
+      var cfgId = (opts.configId && typeof opts.configId === 'string') ? opts.configId.trim() : '';
+      if (cfgId && state.appliedConfigIds.indexOf(cfgId) >= 0) {
+        return { ok: false, code: 'ALREADY_APPLIED', error: 'Эта настройка уже применена.' };
+      }
+      state.dailyLimit = daily;
+      state.monthlyLimit = monthly;
+      if (parsedUntil) state.allowedUntil = parsedUntil.iso;
+      if (cfgId) {
+        state.appliedConfigIds.push(cfgId);
+        if (state.appliedConfigIds.length > MAX_CONFIG_IDS) {
+          state.appliedConfigIds = state.appliedConfigIds.slice(-MAX_CONFIG_IDS);
+        }
+      }
+      _save(state, ts);
+      return { ok: true, dailyLimit: state.dailyLimit, monthlyLimit: state.monthlyLimit, allowedUntil: state.allowedUntil };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
+  function status(now) {
+    var res = _safeReadForStatus(now);
+    if (!res.ok) {
+      return {
+        corrupted: true,
+        enabled: false,
+        allowed: false,
+        reason: res.error,
+        emergencyStop: true,
+        dailyRequests: 0,
+        dailyLimit: 100,
+        monthlyRequests: 0,
+        monthlyLimit: 2000,
+        allowedUntil: null,
+        consecutiveErrors: 0,
+        cooldownUntil: null,
+        lastError: res.error,
+        relayConfigured: false,
+        financialSource: 'unknown'
+      };
+    }
+    var state = res.state;
+    var relayOn = typeof AIHubConfig !== 'undefined' && AIHubConfig.get('GIGA_RELAY_ENABLED', 'false') === 'true';
+    var relayUrl = typeof AIHubConfig !== 'undefined' ? String(AIHubConfig.get('GIGA_RELAY_URL', '') || '').trim() : '';
+    return {
+      corrupted: false,
+      enabled: state.enabled,
+      allowed: res.check.allowed,
+      reason: res.check.code,
+      emergencyStop: state.emergencyStop,
+      dailyRequests: state.dailyRequests,
+      dailyLimit: state.dailyLimit,
+      monthlyRequests: state.monthlyRequests,
+      monthlyLimit: state.monthlyLimit,
+      allowedUntil: state.allowedUntil,
+      consecutiveErrors: state.consecutiveErrors,
+      cooldownUntil: state.cooldownUntil,
+      lastRequestAt: state.lastRequestAt,
+      lastError: state.lastError,
+      relayConfigured: Boolean(relayOn && relayUrl),
+      financialSource: state.financialSource || 'manual_unknown'
+    };
+  }
+
+  function formatStatus(now) {
+    var s = status(now);
+    var untilText = s.allowedUntil
+      ? Utilities.formatDate(new Date(s.allowedUntil), timezone(), 'dd.MM.yyyy')
+      : 'не задано';
+    return [
+      '☁️ AI Hub Cloud — статус',
+      '━━━━━━━━━━━━━━━━━━',
+      '🔌 Cloud Relay: ' + (s.relayConfigured ? 'настроен (проверяется отдельно)' : 'не подключён'),
+      '🛡 Защита GAS → Cloud: ' + (s.enabled ? 'включена' : 'выключена'),
+      '🚨 Аварийная остановка: ' + (s.emergencyStop ? 'АКТИВНА' : 'нет'),
+      '🚦 Разрешение запросов: ' + (s.allowed ? 'разрешено' : ('заблокировано (' + s.reason + ')')),
+      '📅 Разрешено до: ' + untilText,
+      '',
+      '📊 Обращения AI Hub (GAS → Cloud)',
+      'Сегодня: ' + s.dailyRequests + ' / ' + s.dailyLimit,
+      'За месяц: ' + s.monthlyRequests + ' / ' + s.monthlyLimit,
+      'Ошибок подряд: ' + s.consecutiveErrors + (s.lastError ? (' · последняя: ' + s.lastError) : ''),
+      '',
+      '💳 Биллинг Yandex Cloud',
+      'Фактический расход: нет данных',
+      'ℹ️ Лимиты AI Hub не заменяют биллинг облачной платформы.',
+      '⚡ Токены ИИ не расходовались.'
+    ].join('\n');
+  }
+
+  function formatLimits(now) {
+    var s = status(now);
+    var untilText = s.allowedUntil
+      ? Utilities.formatDate(new Date(s.allowedUntil), timezone(), 'dd.MM.yyyy')
+      : 'не задано';
+    return [
+      '⚙️ Лимиты Cloud Safety (GAS → Cloud)',
+      '',
+      '• Дневной лимит: ' + s.dailyLimit + ' запросов',
+      '• Месячный лимит: ' + s.monthlyLimit + ' запросов',
+      '• Пауза после 3 ошибок подряд: 10 минут',
+      '• Разрешено до: ' + untilText,
+      '',
+      'Изменение лимитов и включение облака — только вручную через Dashboard с подтверждением владельца.',
+      'ℹ️ Это защита Apps Script, а не жёсткий лимит биллинга облака.'
+    ].join('\n');
+  }
+
+  function formatUsage(now) {
+    var s = status(now);
+    return [
+      '📊 Использование Cloud Safety (GAS → Cloud)',
+      '',
+      '• Сегодня: ' + s.dailyRequests + ' / ' + s.dailyLimit,
+      '• За месяц: ' + s.monthlyRequests + ' / ' + s.monthlyLimit,
+      '• Последний запрос: ' + (s.lastRequestAt ? Utilities.formatDate(new Date(s.lastRequestAt), timezone(), 'dd.MM.yyyy HH:mm') : 'не выполнялись'),
+      '• Источник финансовых данных облака: нет данных (ручной контроль)',
+      '⚡ Генерации ИИ не выполнялись.'
+    ].join('\n');
+  }
+
+  function formatMenu(now) {
+    return formatStatus(now) + '\n\nКоманды: /cloud_status · /cloud_limits · /cloud_usage · /cloud_off · /cloud_stop';
+  }
+
+  return {
+    STORAGE_KEY: STORAGE_KEY,
+    reserveRequest: reserveRequest,
+    reportResult: reportResult,
+    disable: disable,
+    emergencyStop: emergencyStop,
+    recoverEmergencyStop: recoverEmergencyStop,
+    setEnabled: setEnabled,
+    updateLimits: updateLimits,
+    status: status,
+    formatStatus: formatStatus,
+    formatLimits: formatLimits,
+    formatUsage: formatUsage,
+    formatMenu: formatMenu
   };
 })();
 
@@ -8585,6 +9116,7 @@ const AIHubDashboard = {
       calendars: calendars.map(c => ({ id: c.id, name: c.name })),
       advancedCalendarApi: AIHubCalendar.hasAdvancedApi(),
       sheetConnected: AIHubStorage.isSheetAvailable(),
+      cloudSafety: typeof AIHubCloudSafety !== "undefined" ? AIHubCloudSafety.status() : null,
       stats: stats,
       lastPollAt: AIHubConfig.get("LAST_POLL_AT", ""),
       lastSyncAt: AIHubConfig.get("LAST_SYNC_AT", ""),
@@ -9148,6 +9680,50 @@ function dash_disableMiniApp() {
   return { ok: true, miniApp: AIHubMiniApp.statusInfo() };
 }
 
+function dash_getCloudSafetyState() {
+  return AIHubCloudSafety.status();
+}
+
+function dash_cloudSetEnabled(enabled, allowedUntil, confirmed) {
+  if (enabled === true && confirmed !== true) {
+    return { ok: false, error: "Требуется подтверждение владельца." };
+  }
+  const res = AIHubCloudSafety.setEnabled(Boolean(enabled), {
+    ownerConfirmed: confirmed === true,
+    allowedUntil: allowedUntil || ""
+  });
+  if (res.ok) {
+    AIHubStorage.logAction("cloud_safety_toggle", enabled ? "Защита GAS→Cloud разрешена владельцем." : "Обращения к облаку отключены.", "ok");
+  }
+  return Object.assign({}, res, { cloudSafety: AIHubCloudSafety.status() });
+}
+
+function dash_cloudUpdateLimits(dailyLimit, monthlyLimit, allowedUntil, confirmed, configId) {
+  const res = AIHubCloudSafety.updateLimits(
+    {
+      dailyLimit: Number(dailyLimit),
+      monthlyLimit: Number(monthlyLimit),
+      allowedUntil: allowedUntil || ""
+    },
+    { ownerConfirmed: confirmed === true, configId: configId || "" }
+  );
+  return Object.assign({}, res, { cloudSafety: AIHubCloudSafety.status() });
+}
+
+function dash_cloudEmergencyStop() {
+  const res = AIHubCloudSafety.emergencyStop();
+  AIHubStorage.logAction("cloud_emergency_stop", "Аварийная остановка облака активирована.", "warn");
+  return Object.assign({}, res, { cloudSafety: AIHubCloudSafety.status() });
+}
+
+function dash_cloudRecoverStop(confirmed) {
+  const res = AIHubCloudSafety.recoverEmergencyStop({ ownerConfirmed: confirmed === true });
+  if (res.ok) {
+    AIHubStorage.logAction("cloud_emergency_recover", "Аварийная блокировка снята (облако остаётся выключенным).", "ok");
+  }
+  return Object.assign({}, res, { cloudSafety: AIHubCloudSafety.status() });
+}
+
 // ====================================================================
 // МОДУЛЬ: src/Installer.gs
 // ====================================================================
@@ -9416,6 +9992,12 @@ const AIHubMain = {
     else if (cmd === "/pending") AIHubTelegram.send(this.formatPendingStatus());
     else if (cmd === "/models") AIHubTelegram.send(AIHubArena.formatModelsList());
     else if (cmd === "/model_status") AIHubTelegram.send(AIHubArena.formatModelStatus());
+    else if (cmd === "/cloud") AIHubTelegram.send(AIHubCloudSafety.formatMenu(), AIHubKeyboard.cloudMenu());
+    else if (cmd === "/cloud_status") AIHubTelegram.send(AIHubCloudSafety.formatStatus(), AIHubKeyboard.cloudMenu());
+    else if (cmd === "/cloud_limits") AIHubTelegram.send(AIHubCloudSafety.formatLimits());
+    else if (cmd === "/cloud_usage") AIHubTelegram.send(AIHubCloudSafety.formatUsage());
+    else if (cmd === "/cloud_off") AIHubTelegram.send(AIHubCloudSafety.disable().message);
+    else if (cmd === "/cloud_stop") AIHubTelegram.send(AIHubCloudSafety.emergencyStop().message);
     else if (cmd === "/stats") AIHubTelegram.send(AIHubStats.formatTelegram());
     else if (cmd === "/help") AIHubTelegram.send(AIHubMiniApp.formatHelp(), AIHubKeyboard.main());
     else {
@@ -9788,6 +10370,16 @@ const AIHubMain = {
   handleCallback(data) {
     const parts = String(data || "").split(":");
     const kind = parts[0];
+
+    if (kind === "cloud") {
+      const action = parts[1];
+      if (action === "status") { AIHubTelegram.send(AIHubCloudSafety.formatStatus(), AIHubKeyboard.cloudMenu()); return; }
+      if (action === "limits") { AIHubTelegram.send(AIHubCloudSafety.formatLimits()); return; }
+      if (action === "usage") { AIHubTelegram.send(AIHubCloudSafety.formatUsage()); return; }
+      if (action === "off") { AIHubTelegram.send(AIHubCloudSafety.disable().message); return; }
+      if (action === "stop") { AIHubTelegram.send(AIHubCloudSafety.emergencyStop().message); return; }
+      return;
+    }
 
     if (kind === "mdl") {
       if (parts[1] === "cancel") {
@@ -10424,6 +11016,36 @@ const AIHubMain = {
       AIHubArena.selectModel("study", "arena-auto");
       AIHubArena.selectModel("chat", "arena-auto");
       AIHubTelegram.send("✅ Установлена модель Arena: arena-auto (в ответах сервер возвращает arena-router).\nПроверьте тарифы: /pricing");
+      return;
+    }
+    if (text === "/cloud") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.formatMenu(), AIHubKeyboard.cloudMenu());
+      return;
+    }
+    if (text === "/cloud_status") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.formatStatus(), AIHubKeyboard.cloudMenu());
+      return;
+    }
+    if (text === "/cloud_limits") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.formatLimits());
+      return;
+    }
+    if (text === "/cloud_usage") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.formatUsage());
+      return;
+    }
+    if (text === "/cloud_off") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.disable().message);
+      return;
+    }
+    if (text === "/cloud_stop") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCloudSafety.emergencyStop().message);
       return;
     }
     if (text === "/today" || text === "📆 Сегодня") {

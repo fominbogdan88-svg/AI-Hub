@@ -229,6 +229,7 @@
       <button class="tab-btn" type="button" data-tab="finance">💰 Финансы</button>
       <button class="tab-btn" type="button" data-tab="pricing">💳 Тарифы и скорость</button>
       <button class="tab-btn" type="button" data-tab="miniapp">📱 Mini App</button>
+      <button class="tab-btn" type="button" data-tab="cloud">☁️ Облако</button>
     </div>
 
     <!-- Вкладка 1: Обзор -->
@@ -442,6 +443,35 @@
         <div class="actions">
           <button class="btn primary" type="button" id="btnSyncWAuto">Синхронизировать Auto</button>
           <button class="btn primary" type="button" id="btnSyncWAll">Синхронизировать All models</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Вкладка 5: Cloud Safety -->
+    <div class="tab-panel" id="panel-cloud">
+      <div class="card">
+        <h3>☁️ Cloud Safety (GAS → Cloud)</h3>
+        <div class="sub" id="csSummary">Загрузка состояния…</div>
+        <div class="notice" id="csNotice"></div>
+        <div class="field">
+          <label>Дневной лимит запросов:</label>
+          <input type="number" id="csDaily" min="0" max="10000" placeholder="100">
+        </div>
+        <div class="field">
+          <label>Месячный лимит запросов:</label>
+          <input type="number" id="csMonthly" min="0" max="100000" placeholder="2000">
+        </div>
+        <div class="field">
+          <label>Разрешено до (ГГГГ-ММ-ДД):</label>
+          <input type="text" id="csUntil" placeholder="YYYY-MM-DD">
+        </div>
+        <div class="sub">Источник биллинга Yandex Cloud: нет данных. Лимиты AI Hub не заменяют ограничения биллинга платформы.</div>
+        <div class="actions">
+          <button class="btn primary" type="button" id="btnCsSave">Сохранить лимиты</button>
+          <button class="btn" type="button" id="btnCsEnable">Включить (с подтверждением)</button>
+          <button class="btn" type="button" id="btnCsDisable">Отключить</button>
+          <button class="btn danger" type="button" id="btnCsStop">🛑 Аварийная остановка</button>
+          <button class="btn" type="button" id="btnCsRecover">Снять аварийную блокировку</button>
         </div>
       </div>
     </div>
@@ -842,9 +872,59 @@
         }).dash_syncArenaWallet("all", amt, "USD", true);
       });
 
+      function renderCloudSafety(cs) {
+        if (!cs) return;
+        byId("csSummary").textContent =
+          "Статус: " + (cs.enabled ? "включено" : "выключено") +
+          " · Авария: " + (cs.emergencyStop ? "АКТИВНА" : "нет") +
+          " · Relay: " + (cs.relayConfigured ? "настроен" : "не подключён") +
+          " · Сегодня: " + cs.dailyRequests + "/" + cs.dailyLimit +
+          " · Месяц: " + cs.monthlyRequests + "/" + cs.monthlyLimit +
+          (cs.lastError ? (" · Последняя ошибка: " + cs.lastError) : "");
+        byId("csDaily").value = cs.dailyLimit;
+        byId("csMonthly").value = cs.monthlyLimit;
+        byId("csUntil").value = cs.allowedUntil ? String(cs.allowedUntil).slice(0, 10) : "";
+      }
+
+      byId("btnCsSave").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);
+          showNotice("csNotice", res && res.ok ? "✅ Лимиты Cloud Safety сохранены." : ("⚠️ " + (res ? res.error : "Ошибка")));
+        }).dash_cloudUpdateLimits(byId("csDaily").value, byId("csMonthly").value, byId("csUntil").value.trim(), true, "ui_" + Date.now());
+      });
+
+      byId("btnCsEnable").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);
+          showNotice("csNotice", res && res.ok ? "✅ Разрешение GAS → Cloud включено." : ("⚠️ " + (res ? res.error : "Ошибка")));
+        }).dash_cloudSetEnabled(true, byId("csUntil").value.trim(), true);
+      });
+
+      byId("btnCsDisable").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);
+          showNotice("csNotice", "✅ Обращения к облаку отключены.");
+        }).dash_cloudSetEnabled(false, "", true);
+      });
+
+      byId("btnCsStop").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);
+          showNotice("csNotice", "🛑 Аварийная остановка активирована.");
+        }).dash_cloudEmergencyStop();
+      });
+
+      byId("btnCsRecover").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.cloudSafety) renderCloudSafety(res.cloudSafety);
+          showNotice("csNotice", res && res.ok ? "✅ Аварийная блокировка снята (облако остаётся выключенным)." : ("⚠️ " + (res ? res.error : "Ошибка")));
+        }).dash_cloudRecoverStop(true);
+      });
+
       var initTab = document.body.getAttribute("data-initial-tab") || "overview";
       switchTab(initTab);
       loadAll();
+      google.script.run.withSuccessHandler(renderCloudSafety).dash_getCloudSafetyState();
     })();
   </script>
 </body>

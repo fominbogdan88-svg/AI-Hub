@@ -205,6 +205,24 @@ const AIHubKeyboard = {
     };
   },
 
+  cloudMenu() {
+    return {
+      inline_keyboard: [
+        [
+          { text: "📊 Статус", callback_data: "cloud:status" },
+          { text: "⚙️ Лимиты", callback_data: "cloud:limits" }
+        ],
+        [
+          { text: "📈 Использование", callback_data: "cloud:usage" },
+          { text: "⏸ Отключить", callback_data: "cloud:off" }
+        ],
+        [
+          { text: "🛑 Аварийная остановка", callback_data: "cloud:stop" }
+        ]
+      ]
+    };
+  },
+
   arenaUnknownPrice() {
     return {
       inline_keyboard: [

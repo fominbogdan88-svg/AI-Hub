@@ -394,7 +394,7 @@ function createGasContext(options) {
     'HubFinancePricing, HubFinanceLedger, AIHubGigaChat, AIHubArena, HubFinanceLocalEngine, ' +
     'AIHubCalendar, AIHubCalendarPlanner, AIHubRouter, AIHubAgents, AIHubTasks, AIHubDashboard, ' +
     'AIHubInstaller, AIHubMain, AIHubMiniApp, AIHubSmartIntent, AIHubCalendarNaturalParser, AIHubSmartCalendarSelector, ' +
-    'AIHubCalendarCleanup, AIHubLocalConversation, AIHubConversationState, AIHubGigaPackages, AIHubGigaModelRouter, testSmartCalendarEngine, ' +
+    'AIHubCalendarCleanup, AIHubLocalConversation, AIHubConversationState, AIHubGigaPackages, AIHubGigaModelRouter, AIHubCloudSafety, testSmartCalendarEngine, ' +
     'dash_saveMiniAppSettings, dash_disableMiniApp, dash_syncArenaWallet, ' +
     'diagnoseGigaChat, diagnoseArena, diagnoseAllProviders, ' +
     'initializeFinanceEngine, openFinanceDashboard, openFinanceDiagnostics })',
