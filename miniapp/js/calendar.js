@@ -8,7 +8,10 @@
     ['next', 'Следующее событие', 'Ближайшее занятие'],
     ['free', 'Свободное время', 'Свободные окна 08:00–23:00'],
     ['homework', 'Домашние задания', 'Домашка, тесты и контрольные'],
-    ['conflicts', 'Конфликты', 'Пересечения между календарями']
+    ['conflicts', 'Конфликты', 'Пересечения между календарями'],
+    ['duplicates', 'Дубликаты', 'Поиск совпадающих записей'],
+    ['calendar_audit', 'Аудит календаря', 'Сводка дублей, конфликтов и защиты'],
+    ['pending', 'Незавершённые действия', 'Ожидающие планы и черновики']
   ];
 
   function render() {
@@ -18,6 +21,27 @@
       ['next', 'Следующее событие', 'Узнать, что будет дальше'],
       ['free', 'Свободное время', 'Найти свободные интервалы']
     ]);
+
+    const form = document.getElementById('event-create-form');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const title = document.getElementById('ev-title').value.trim();
+        if (!title) {
+          window.AIHubApp.showBanner('Укажи название события.', true);
+          return;
+        }
+        window.AIHubAPI.sendCreateEvent({
+          title: title,
+          date: document.getElementById('ev-date').value,
+          time: document.getElementById('ev-time').value,
+          durationMinutes: document.getElementById('ev-dur').value,
+          calendarCategory: document.getElementById('ev-cal').value,
+          allDay: document.getElementById('ev-allday').checked,
+          recurring: document.getElementById('ev-rec').checked
+        });
+      });
+    }
   }
 
   async function loadLive() {

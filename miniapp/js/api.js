@@ -44,6 +44,19 @@
     });
   }
 
+  function sendCreateEvent(fields) {
+    return sendPayload({
+      type: 'create_event',
+      title: String(fields.title || '').trim(),
+      date: String(fields.date || '').trim(),
+      time: fields.allDay ? '' : String(fields.time || '').trim(),
+      durationMinutes: fields.allDay ? null : (fields.durationMinutes ? Number(fields.durationMinutes) : null),
+      allDay: Boolean(fields.allDay),
+      recurring: Boolean(fields.recurring),
+      calendarCategory: String(fields.calendarCategory || '').trim()
+    });
+  }
+
   /**
    * Запрос к опциональному защищённому Live Backend (initData передаётся ТОЛЬКО в заголовке).
    */
@@ -73,6 +86,7 @@
     isBackendMode: IS_BACKEND,
     sendAction: sendAction,
     sendPrompt: sendPrompt,
+    sendCreateEvent: sendCreateEvent,
     backendFetch: backendFetch
   };
 })();

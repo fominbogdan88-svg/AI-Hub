@@ -39,6 +39,11 @@ var AIHubMiniApp = (function () {
     free: '/free',
     homework: '/homework',
     conflicts: '/conflicts',
+    duplicates: '/duplicates',
+    calendar_audit: '/calendar_audit',
+    pending: '/pending',
+    models: '/models',
+    model_status: '/model_status',
     help: '/help'
   });
 
@@ -226,6 +231,42 @@ var AIHubMiniApp = (function () {
       };
     }
 
+    if (data.type === 'create_event') {
+      var title = typeof data.title === 'string' ? data.title.trim() : '';
+      if (title.length < 1 || title.length > 160 || /\u0000/.test(title)) {
+        throw new Error('MINI_APP_TEXT_INVALID');
+      }
+      var dateStr = typeof data.date === 'string' ? data.date.trim() : '';
+      if (dateStr && !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        throw new Error('MINI_APP_DATE_INVALID');
+      }
+      var timeStr = typeof data.time === 'string' ? data.time.trim() : '';
+      if (timeStr && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(timeStr)) {
+        throw new Error('MINI_APP_TIME_INVALID');
+      }
+      var durNum = data.durationMinutes !== undefined && data.durationMinutes !== null && String(data.durationMinutes) !== ''
+        ? Number(data.durationMinutes)
+        : null;
+      if (durNum !== null && (!Number.isFinite(durNum) || durNum < 5 || durNum > 720)) {
+        throw new Error('MINI_APP_DURATION_INVALID');
+      }
+      var calCat = typeof data.calendarCategory === 'string' ? data.calendarCategory.trim().slice(0, 40) : '';
+      // Никогда не доверяем calendarId от клиента — сервер определяет календарь сам!
+      return {
+        type: 'create_event',
+        source: 'miniapp',
+        title: title,
+        date: dateStr || null,
+        time: timeStr || null,
+        durationMinutes: durNum,
+        allDay: Boolean(data.allDay),
+        recurring: Boolean(data.recurring),
+        calendarCategory: calCat,
+        requiresAI: false,
+        requiresConfirmation: true
+      };
+    }
+
     throw new Error('MINI_APP_TYPE_REJECTED');
   }
 
@@ -349,6 +390,14 @@ var AIHubMiniApp = (function () {
 
     if (request.type === 'command') {
       handlers.localCommand(request);
+      return true;
+    }
+    if (request.type === 'create_event') {
+      if (typeof handlers.createEvent === 'function') {
+        handlers.createEvent(request);
+      } else {
+        handlers.reply('⚠️ Создание события временно недоступно.');
+      }
       return true;
     }
     if (request.type === 'prompt') {

@@ -1,3 +1,14 @@
+# ◈ AI Hub v2.1.0 — Smart Intent & Calendar Engine
+
+Персональный Telegram-ассистент на базе **Google Apps Script (V8)** (33 модуля) с **Smart Intent & Calendar Engine** (умное управление календарём, дубликатами и диалогами за 0 токенов), **Telegram Mini App**, **Finance Engine**, **Arena API** и диагностикой **GigaChat API**.
+
+## Документация v2.1.0
+- [Smart Intent и приоритет маршрутизации](docs/SMART_INTENT.md)
+- [Правила календаря, дубликаты и защита](docs/CALENDAR_RULES.md)
+- [Неразрушающее обновление до v2.1.0](docs/UPDATE.md)
+
+---
+
 # ◈ AI Hub v2.0.0 — Telegram Mini App
 
 Персональный Telegram-ассистент на базе **Google Apps Script (V8)** с **Telegram Mini App** (`keyboard`/`sendData` без сервера и опциональный Live Backend `cloud/miniapp/`), **Finance Engine**, диагностикой **GigaChat API**, безопасной поддержкой **Arena API** и **Google Calendar**.

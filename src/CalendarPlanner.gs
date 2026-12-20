@@ -168,11 +168,32 @@ const AIHubCalendarPlanner = {
       if (act.action === "create") {
         const cal = AIHubCalendar.resolveCalendar(act.calendar);
         if (!cal) {
-          errors.push("Календарь не найден: " + (act.calendar || "не указан"));
+          errors.push("Календарь не определён или недоступен: " + (act.calendar || "не указан"));
           continue;
         }
         const ymd = act.targetDate || act.sourceDate || AIHubCalendar.dateKey(curNow, tz);
-        if (!act.title || !this.isValidTime(act.startTime)) {
+        if (!act.title) {
+          errors.push("Для создания события нужно название.");
+          continue;
+        }
+        // Событие «Весь день» с исключительной датой окончания (Google Calendar: +1 день)
+        if (act.allDay === true) {
+          const allStart = AIHubCalendar.zonedDate(ymd, 0, 0, tz);
+          const nextYmd = AIHubCalendar.addDaysToYmd(ymd, 1);
+          const allEndExclusive = AIHubCalendar.zonedDate(nextYmd, 0, 0, tz);
+          prepared.push({
+            type: "create",
+            allDay: true,
+            calendarId: cal.id,
+            calendarName: AIHubCalendar.displayName(cal.name),
+            title: act.title,
+            newStartMs: allStart.getTime(),
+            newEndMs: allEndExclusive.getTime(),
+            ymd: ymd
+          });
+          continue;
+        }
+        if (!this.isValidTime(act.startTime)) {
           errors.push("Для создания события нужны название и время начала (ЧЧ:ММ).");
           continue;
         }
@@ -407,10 +428,11 @@ const AIHubCalendarPlanner = {
     let out = (pending.needsExtraWarning ? "⚠️ Требуется особое подтверждение\n\n" : "📅 Предлагаемый план изменений\n\n");
     pending.operations.forEach((op, idx) => {
       if (op.type === "create") {
+        const whenStr = op.allDay
+          ? (op.ymd + " (Весь день)")
+          : (AIHubCalendar.fmt(new Date(op.newStartMs), "dd.MM.yyyy HH:mm") + "–" + AIHubCalendar.fmt(new Date(op.newEndMs)));
         out += (idx + 1) + ". ➕ Создать: " + op.title + "\n" +
-          "   📂 " + op.calendarName + " · " +
-          AIHubCalendar.fmt(new Date(op.newStartMs), "dd.MM.yyyy HH:mm") + "–" +
-          AIHubCalendar.fmt(new Date(op.newEndMs)) + "\n\n";
+          "   📂 " + AIHubCalendar.displayName(op.calendarName) + " · " + whenStr + "\n\n";
       } else if (op.type === "delete") {
         out += (idx + 1) + ". 🗑 Удалить: " + op.snapshot.title +
           (op.scope === "series" ? " (ВСЯ СЕРИЯ!)" : "") + "\n" +
@@ -486,6 +508,16 @@ const AIHubCalendarPlanner = {
             const start = new Date(op.newStartMs);
             const end = new Date(op.newEndMs);
             if (!cal) throw new Error("CALENDAR_ACCESS_DENIED");
+            if (op.allDay === true) {
+              if (typeof cal.createAllDayEvent === "function") {
+                cal.createAllDayEvent(op.title, start, end);
+              } else {
+                cal.createEvent(op.title, start, end);
+              }
+              results.push("✅ Создано (весь день): " + op.title + " (" + (op.ymd || AIHubCalendar.fmt(start, "dd.MM")) + ")");
+              AIHubStorage.logAction("calendar_create_allday", op.title, "ok");
+              continue;
+            }
             if (AIHubCalendar.findDuplicate(op.calendarId, op.title, start, end)) {
               results.push("⏭ Дубликат пропущен: " + op.title);
               continue;

@@ -6,7 +6,7 @@
 
 const AIHUB_APP = {
   NAME: "AI Hub",
-  VERSION: "2.0.0",
+  VERSION: "2.1.0",
   DEFAULT_TZ: "Asia/Krasnoyarsk",
   OWNER_BINDING: "deep_link",
 

@@ -137,28 +137,46 @@ var HubGigaConnection = (function () {
     var authorizationKey = secret(authOverride);
     var scope = resolvedScope();
     var key = 'hub_giga_oauth_' + CFG.sha256Short(authorizationKey + ':' + scope, 24);
+    var netErrKey = 'hub_giga_net_err_' + CFG.sha256Short(scope, 12);
 
     if (!forceRefresh && !authOverride) {
       var cached = CFG.cache().get(key);
       if (cached) {
         return cached;
       }
+      var cachedErr = CFG.cache().get(netErrKey);
+      if (cachedErr) {
+        throw new Error(cachedErr);
+      }
     }
 
-    var result = request(oauthUrl(), {
-      method: 'post',
-      headers: {
-        Authorization: 'Basic ' + authorizationKey,
-        RqUID: Utilities.getUuid(),
-        Accept: 'application/json',
-        'User-Agent': userAgent()
-      },
-      contentType: 'application/x-www-form-urlencoded',
-      payload: 'scope=' + encodeURIComponent(scope),
-      muteHttpExceptions: true,
-      validateHttpsCertificates: true,
-      followRedirects: false
-    });
+    var result;
+    try {
+      result = request(oauthUrl(), {
+        method: 'post',
+        headers: {
+          Authorization: 'Basic ' + authorizationKey,
+          RqUID: Utilities.getUuid(),
+          Accept: 'application/json',
+          'User-Agent': userAgent()
+        },
+        contentType: 'application/x-www-form-urlencoded',
+        payload: 'scope=' + encodeURIComponent(scope),
+        muteHttpExceptions: true,
+        validateHttpsCertificates: true,
+        followRedirects: false
+      });
+    } catch (netErr) {
+      var netCode = String(netErr && netErr.message || '');
+      if (!authOverride && /^GIGA_(TLS|NETWORK|TIMEOUT)/.test(netCode)) {
+        // Кешируем сетевую/TLS ошибку на 10 минут для обычных запросов (/balance и др.)
+        CFG.cache().put(netErrKey, netCode, 600);
+      }
+      throw netErr;
+    }
+    if (!authOverride) {
+      CFG.cache().remove(netErrKey);
+    }
 
     if (result.status !== 200) {
       if (result.status === 401 || result.status === 403) {

@@ -1,5 +1,5 @@
 /**
- * AI Hub v2.0.0 — объединённая сборка для Google Apps Script (V8)
+ * AI Hub v2.1.0 — объединённая сборка для Google Apps Script (V8)
  *
  * ВНИМАНИЕ:
  * - Этот файл сгенерирован автоматически командой: npm run build
@@ -22,7 +22,7 @@
 
 const AIHUB_APP = {
   NAME: "AI Hub",
-  VERSION: "2.0.0",
+  VERSION: "2.1.0",
   DEFAULT_TZ: "Asia/Krasnoyarsk",
   OWNER_BINDING: "deep_link",
 
@@ -1773,6 +1773,107 @@ const AIHubKeyboard = {
     };
   },
 
+  // ── Smart Calendar Draft Keyboards (v2.1.0, 0 токенов) ──
+
+  timePicker(draftId) {
+    return {
+      inline_keyboard: [
+        [
+          { text: "📅 Весь день", callback_data: "draft:" + draftId + ":time:allday" },
+          { text: "🌅 Утром (09:00)", callback_data: "draft:" + draftId + ":time:0900" }
+        ],
+        [
+          { text: "☀️ Днём (14:00)", callback_data: "draft:" + draftId + ":time:1400" },
+          { text: "🌙 Вечером (19:00)", callback_data: "draft:" + draftId + ":time:1900" }
+        ],
+        [
+          { text: "🕒 Свободное окно", callback_data: "draft:" + draftId + ":time:free" },
+          { text: "❌ Отменить", callback_data: "draft:" + draftId + ":cancel" }
+        ]
+      ]
+    };
+  },
+
+  durationPicker(draftId) {
+    return {
+      inline_keyboard: [
+        [
+          { text: "15 мин", callback_data: "draft:" + draftId + ":dur:15" },
+          { text: "30 мин", callback_data: "draft:" + draftId + ":dur:30" }
+        ],
+        [
+          { text: "1 час", callback_data: "draft:" + draftId + ":dur:60" },
+          { text: "2 часа", callback_data: "draft:" + draftId + ":dur:120" }
+        ],
+        [
+          { text: "❌ Отменить", callback_data: "draft:" + draftId + ":cancel" }
+        ]
+      ]
+    };
+  },
+
+  calendarPicker(draftId, cals) {
+    const rows = (cals || []).slice(0, 6).map((c, idx) => ([{
+      text: "📂 " + (c.displayName || c.name),
+      callback_data: "draft:" + draftId + ":cal:" + idx
+    }]));
+    rows.push([{ text: "❌ Отменить", callback_data: "draft:" + draftId + ":cancel" }]);
+    return { inline_keyboard: rows };
+  },
+
+  draftConfirm(draftId) {
+    return {
+      inline_keyboard: [
+        [
+          { text: "✅ Подтвердить", callback_data: "draft:" + draftId + ":confirm" },
+          { text: "❌ Отменить", callback_data: "draft:" + draftId + ":cancel" }
+        ]
+      ]
+    };
+  },
+
+  conflictChoices(draftId) {
+    return {
+      inline_keyboard: [
+        [
+          { text: "🕒 Найти другое время", callback_data: "draft:" + draftId + ":conflict:alt" },
+          { text: "⚠️ Разрешить пересечение", callback_data: "draft:" + draftId + ":conflict:allow" }
+        ],
+        [
+          { text: "📅 Только ближайший", callback_data: "draft:" + draftId + ":scope:single" },
+          { text: "🔁 Все будущие", callback_data: "draft:" + draftId + ":scope:series" }
+        ],
+        [
+          { text: "❌ Отменить", callback_data: "draft:" + draftId + ":cancel" }
+        ]
+      ]
+    };
+  },
+
+  arenaUnknownPrice() {
+    return {
+      inline_keyboard: [
+        [
+          { text: "💳 Проверить тарифы", callback_data: "fin:pricing" },
+          { text: "🤖 Выбрать модель", callback_data: "mdl:list" }
+        ],
+        [
+          { text: "✨ Arena Auto", callback_data: "mdl:set:arena-auto" },
+          { text: "❌ Отмена", callback_data: "mdl:cancel" }
+        ]
+      ]
+    };
+  },
+
+  arenaModelsPicker(models) {
+    const rows = [];
+    (models || []).slice(0, 6).forEach(m => {
+      rows.push([{ text: m, callback_data: "mdl:set:" + String(m).slice(0, 48) }]);
+    });
+    rows.push([{ text: "❌ Отмена", callback_data: "mdl:cancel" }]);
+    return { inline_keyboard: rows };
+  },
+
   eventChoices(token, items) {
     const rows = items.slice(0, 6).map((item, idx) => [{
       text: (idx + 1) + ". " + item.title.slice(0, 28) + " (" + item.timeLabel + ")",
@@ -2286,28 +2387,46 @@ var HubGigaConnection = (function () {
     var authorizationKey = secret(authOverride);
     var scope = resolvedScope();
     var key = 'hub_giga_oauth_' + CFG.sha256Short(authorizationKey + ':' + scope, 24);
+    var netErrKey = 'hub_giga_net_err_' + CFG.sha256Short(scope, 12);
 
     if (!forceRefresh && !authOverride) {
       var cached = CFG.cache().get(key);
       if (cached) {
         return cached;
       }
+      var cachedErr = CFG.cache().get(netErrKey);
+      if (cachedErr) {
+        throw new Error(cachedErr);
+      }
     }
 
-    var result = request(oauthUrl(), {
-      method: 'post',
-      headers: {
-        Authorization: 'Basic ' + authorizationKey,
-        RqUID: Utilities.getUuid(),
-        Accept: 'application/json',
-        'User-Agent': userAgent()
-      },
-      contentType: 'application/x-www-form-urlencoded',
-      payload: 'scope=' + encodeURIComponent(scope),
-      muteHttpExceptions: true,
-      validateHttpsCertificates: true,
-      followRedirects: false
-    });
+    var result;
+    try {
+      result = request(oauthUrl(), {
+        method: 'post',
+        headers: {
+          Authorization: 'Basic ' + authorizationKey,
+          RqUID: Utilities.getUuid(),
+          Accept: 'application/json',
+          'User-Agent': userAgent()
+        },
+        contentType: 'application/x-www-form-urlencoded',
+        payload: 'scope=' + encodeURIComponent(scope),
+        muteHttpExceptions: true,
+        validateHttpsCertificates: true,
+        followRedirects: false
+      });
+    } catch (netErr) {
+      var netCode = String(netErr && netErr.message || '');
+      if (!authOverride && /^GIGA_(TLS|NETWORK|TIMEOUT)/.test(netCode)) {
+        // Кешируем сетевую/TLS ошибку на 10 минут для обычных запросов (/balance и др.)
+        CFG.cache().put(netErrKey, netCode, 600);
+      }
+      throw netErr;
+    }
+    if (!authOverride) {
+      CFG.cache().remove(netErrKey);
+    }
 
     if (result.status !== 200) {
       if (result.status === 401 || result.status === 403) {
@@ -4119,6 +4238,74 @@ const AIHubArena = {
     }
   },
 
+  formatModelStatus() {
+    const mode = AIHubConfig.mode();
+    const provider = AIHubConfig.provider();
+    const codeM = this.modelFor("code") || "не задана";
+    const studyM = this.modelFor("study") || "не задана";
+    const chatM = this.modelFor("chat") || "не задана";
+    return [
+      "🤖 Статус моделей Arena API",
+      "",
+      "• Режим маршрутизации AI Hub: " + mode,
+      "• Активный провайдер: " + AIHubConfig.providerLabel(provider),
+      "• Arena Auto ID: arena-auto (в ответе сервер возвращает arena-router)",
+      "• Модель для кода: " + codeM,
+      "• Модель для учёбы: " + studyM,
+      "• Модель для чата: " + chatM,
+      "",
+      "ℹ️ Режим auto приложения, провайдер arena, модель arena-auto и конкретная модель — это разные уровни.",
+      "Команды: /models · /current_model · /arena_auto · /pricing"
+    ].join("\n");
+  },
+
+  formatModelsList() {
+    const models = this.getCachedModels() || [];
+    if (!models.length) {
+      try {
+        if (AIHubConfig.hasSecret("ARENA_KEY")) {
+          const fresh = this.listModels();
+          return this._renderModels(fresh);
+        }
+      } catch (e) {
+        return "⚠️ Не удалось загрузить список моделей Arena (" + AIHubSecurity.sanitizeError(e) + ").";
+      }
+      return "ℹ️ Список моделей пуст. Задайте ARENA_KEY и выполните /check_arena (бесплатный GET /v1/models).";
+    }
+    return this._renderModels(models);
+  },
+
+  _renderModels(models) {
+    const hasAuto = models.indexOf("arena-auto") >= 0;
+    const lines = [
+      "📋 Доступные модели Arena API (" + models.length + " шт., из GET /v1/models)",
+      ""
+    ];
+    models.slice(0, 15).forEach((m, i) => {
+      const priced = typeof HubFinancePricing !== "undefined" && HubFinancePricing.getTariff("arena", m) ? " ✅ тариф" : " ⚠️ нет тарифа";
+      lines.push((i + 1) + ". " + m + priced);
+    });
+    if (models.length > 15) lines.push("… и ещё " + (models.length - 15) + " моделей.");
+    lines.push("");
+    lines.push(hasAuto ? "✅ Модель arena-auto доступна (используйте /arena_auto)." : "ℹ️ arena-auto не найдена в списке.");
+    return lines.join("\n");
+  },
+
+  selectModel(category, modelId) {
+    const clean = String(modelId || "").trim();
+    if (!clean || /\s/.test(clean) || clean.length > 100) {
+      return { ok: false, error: "Некорректный ID модели." };
+    }
+    const keyMap = {
+      code: "ARENA_CODE_MODEL",
+      study: "ARENA_STUDY_MODEL",
+      chat: "ARENA_CHAT_MODEL"
+    };
+    const key = keyMap[category] || "ARENA_CHAT_MODEL";
+    AIHubConfig.set(key, clean);
+    return { ok: true, key: key, model: clean };
+  },
+
   chat(category, messages, options) {
     const opts = options || {};
     if (!this.isEnabled()) {
@@ -4803,6 +4990,995 @@ var HubFinanceLocalEngine = (function () {
 })();
 
 // ====================================================================
+// МОДУЛЬ: src/SmartIntent.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.1.0 — единый модуль определения намерений пользователя (0 токенов LLM).
+ *
+ * Ключевой принцип:
+ *   намерения ИЗМЕНИТЬ расписание, ПРИМЕНИТЬ план и ОТРИЦАНИЯ
+ *   проверяются СТРОГО РАНЬШЕ просмотра календаря, финансов и приветствий.
+ */
+
+var AIHubSmartIntent = (function () {
+  'use strict';
+
+  var INTENT = Object.freeze({
+    CREATE_EVENT: 'CREATE_EVENT',
+    MOVE_EVENT: 'MOVE_EVENT',
+    DELETE_EVENT: 'DELETE_EVENT',
+    UPDATE_EVENT: 'UPDATE_EVENT',
+    REBUILD_SCHEDULE: 'REBUILD_SCHEDULE',
+    APPLY_PLAN: 'APPLY_PLAN',
+    CANCEL_PLAN: 'CANCEL_PLAN',
+    VIEW_SCHEDULE: 'VIEW_SCHEDULE',
+    FREE_TIME: 'FREE_TIME',
+    DUPLICATES: 'DUPLICATES',
+    CONFIRMATION: 'CONFIRMATION',
+    FINANCE: 'FINANCE',
+    STATISTICS: 'STATISTICS',
+    GREETING: 'GREETING',
+    CLARIFY: 'CLARIFY',
+    UNKNOWN: 'UNKNOWN'
+  });
+
+  function normalize(text) {
+    return String(text || '')
+      .toLowerCase()
+      .replace(/ё/g, 'е')
+      .replace(/колендар/gi, 'календар')
+      .replace(/кридит/gi, 'кредит')
+      .replace(/присутсв/gi, 'присутств')
+      .replace(/[«»"!?;,]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function result(intent, text, extra) {
+    return Object.assign({
+      intent: intent,
+      normalizedText: text,
+      requiresAI: false,
+      modifiesCalendar: false,
+      requiresConfirmation: false,
+      requiresClarification: false,
+      route: 'local'
+    }, extra || {});
+  }
+
+  function detect(rawText) {
+    var text = normalize(rawText);
+    if (!text) {
+      return result(INTENT.UNKNOWN, text);
+    }
+
+    // 1. Отмена / применение плана проверяются в самом начале (даже при опечатках вроде "колендарь")
+    if (/^(?:отмена|отмени изменения|отмени план|не применяй|не нужно|нет)$/.test(text)) {
+      return result(INTENT.CANCEL_PLAN, text, { route: 'pending_plan' });
+    }
+
+    if (
+      /^(?:(?:в )?(?:гугл |google )?календар[ьея]?\s+)?(?:примени|применяй|подтверди|сохрани)(?:\s+(?:изменения|план))?(?:\s+в\s+(?:гугл |google )?календар[ьея]?)?$/.test(text)
+    ) {
+      return result(INTENT.APPLY_PLAN, text, {
+        requiresConfirmation: true,
+        route: 'pending_plan'
+      });
+    }
+
+    if (/^(?:да|подтверждаю|согласен|выполнить|подтвердить|ок|окей)$/.test(text)) {
+      return result(INTENT.CONFIRMATION, text, { route: 'pending_plan' });
+    }
+
+    if (/(?:покажи|найди|проверь|какие)\s+дубликат|^дубликат/.test(text)) {
+      return result(INTENT.DUPLICATES, text, { route: 'calendar_duplicates' });
+    }
+
+    var calendarContext =
+      /календар|расписан|событи|задач|заняти|урок|вебинар|трениров|домашк|дз\b|сон\b|клуб|биолог|хими|русск/.test(text);
+
+    var timeContext =
+      /сегодня|завтра|послезавтра|понедельник|вторник|сред(?:а|у|ы|ам|е)?|четверг|пятниц|суббот|воскресень|[0-2]?\d:[0-5]\d|\d{1,2}\.\d{1,2}/.test(text);
+
+    var eventContext = calendarContext || timeContext;
+
+    var creates =
+      /(?:^|\s)(?:добавь|добавить|создай|создать|запиши|записать|запланируй|внеси|поставь|напомни)(?:\s|$)/.test(text);
+    var moves =
+      /(?:^|\s)(?:перенеси|сдвинь|переставь|перенести|переносим)(?:\s|$)/.test(text);
+    var deletes =
+      /(?:^|\s)(?:удали|удалить|убери|отмени|отменить)(?:\s|$)/.test(text);
+    var updates =
+      /(?:^|\s)(?:измени|изменить|поменяй|сократи|продли|исправь)(?:\s|$)/.test(text);
+    var rebuilds =
+      /переделай расписание|перестрой расписание|измени расписание|распланируй|перепланируй|перераспредели|подстрой расписание|оптимизируй расписание/.test(text);
+
+    // Отрицания («не удаляй тренировку», «не трогай сон»)
+    var negation =
+      /(?:^|\s)(?:не|нельзя|никогда не)\s+(?:добавляй|создавай|удаляй|убирай|переноси|меняй|изменяй|трогай|отменяй|добавь|удали|перенеси|измени)/.test(text);
+
+    if (rebuilds) {
+      return result(INTENT.REBUILD_SCHEDULE, text, {
+        modifiesCalendar: true,
+        requiresConfirmation: true,
+        requiresClarification: true,
+        hasConstraints: negation,
+        route: 'calendar_planner'
+      });
+    }
+
+    var actionCount = [creates, moves, deletes, updates].filter(Boolean).length;
+
+    // Если есть отрицание рядом с календарём или несколько противоречащих действий — только уточнение!
+    if (eventContext && (negation || actionCount > 1)) {
+      return result(INTENT.CLARIFY, text, {
+        requiresClarification: true,
+        hasConstraints: negation,
+        route: 'calendar_planner'
+      });
+    }
+
+    if (creates && eventContext) {
+      return result(INTENT.CREATE_EVENT, text, {
+        modifiesCalendar: true,
+        requiresConfirmation: true,
+        route: 'calendar_create'
+      });
+    }
+
+    if (moves && eventContext) {
+      return result(INTENT.MOVE_EVENT, text, {
+        modifiesCalendar: true,
+        requiresConfirmation: true,
+        route: 'calendar_move'
+      });
+    }
+
+    if (deletes && eventContext) {
+      return result(INTENT.DELETE_EVENT, text, {
+        modifiesCalendar: true,
+        requiresConfirmation: true,
+        route: 'calendar_delete'
+      });
+    }
+
+    if (updates && eventContext) {
+      return result(INTENT.UPDATE_EVENT, text, {
+        modifiesCalendar: true,
+        requiresConfirmation: true,
+        route: 'calendar_update'
+      });
+    }
+
+    // Приветствия — только короткие самостоятельные фразы (НЕ «привет помоги с домашкой»!)
+    if (
+      /^(привет|прив|приветик|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|хай|ку|здарова|дарова|спасибо|спс|благодарю|пока|до свидания|до встречи|ты тут|ты здесь|ты на связи|как дела|hello|hi)$/.test(text)
+    ) {
+      return result(INTENT.GREETING, text, { route: 'local_conversation' });
+    }
+
+    // Финансы — только явные финансовые запросы, НЕ упоминание суммы внутри задачи
+    if (
+      /^(?:покажи |какой |мой )?(?:баланс|деньги|кредиты|расходы|лимиты|тарифы|прогноз)$/.test(text) ||
+      /^(?:сколько кредитов осталось|сколько денег осталось|че по деньгам|что по деньгам|сколько потратил)$/.test(text)
+    ) {
+      return result(INTENT.FINANCE, text, { route: 'finance' });
+    }
+
+    if (/^(?:статистика|стата|покажи статистику|моя статистика)$/.test(text)) {
+      return result(INTENT.STATISTICS, text, { route: 'stats' });
+    }
+
+    if (/^(?:когда я свободен|свободное время|когда свободно|найди свободное время|какие есть окна)(?:\s+.*)?$/.test(text)) {
+      return result(INTENT.FREE_TIME, text, { route: 'calendar_view' });
+    }
+
+    // Просмотр расписания — ТОЛЬКО когда выше не сработало ни одно изменение
+    if (
+      /^(?:покажи |скажи |выведи )?(?:мое )?(?:расписание|календарь|план на день)(?:\s+.*)?$/.test(text) ||
+      /^(?:что у меня|что запланировано|что будет|какие занятия|что завтра|что сегодня)(?:\s+.*)?$/.test(text) ||
+      /^(?:сегодня|завтра|послезавтра|неделя)$/.test(text)
+    ) {
+      return result(INTENT.VIEW_SCHEDULE, text, { route: 'calendar_view' });
+    }
+
+    return result(INTENT.UNKNOWN, text, {
+      requiresAI: true,
+      route: 'existing_router'
+    });
+  }
+
+  return {
+    INTENT: INTENT,
+    normalize: normalize,
+    detect: detect
+  };
+})();
+
+// ====================================================================
+// МОДУЛЬ: src/CalendarNaturalParser.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.1.0 — локальный разбор задач и расписаний без вызова LLM (0 токенов).
+ *
+ * Гарантии:
+ * - Не назначает случайное время (например, 05:30–06:30).
+ * - Сохраняет денежную сумму ("25 тысяч") именно в названии задачи.
+ * - Корректно считает даты на переходах месяцев и лет в Asia/Krasnoyarsk.
+ */
+
+var AIHubCalendarNaturalParser = (function () {
+  'use strict';
+
+  var WEEKDAYS = [
+    'воскресенье',
+    'понедельник',
+    'вторник',
+    'среда',
+    'четверг',
+    'пятница',
+    'суббота'
+  ];
+
+  var DAY_PATTERNS = [
+    /воскресень/,
+    /понедельник/,
+    /вторник/,
+    /(?:^|\s)сред(?:а|у|ы|ам|е)(?:\s|$)/,
+    /четверг/,
+    /пятниц/,
+    /суббот/
+  ];
+
+  var TIMEZONE = 'Asia/Krasnoyarsk';
+
+  function tz() {
+    return (typeof AIHubConfig !== 'undefined' && AIHubConfig.timezone)
+      ? AIHubConfig.timezone()
+      : TIMEZONE;
+  }
+
+  function dateKey(date) {
+    return Utilities.formatDate(date || new Date(), tz(), 'yyyy-MM-dd');
+  }
+
+  function addDays(key, count) {
+    var d = new Date(key + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + Number(count || 0));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function parseDate(text, now) {
+    var norm = AIHubSmartIntent.normalize(text);
+    var today = dateKey(now || new Date());
+
+    if (/послезавтра/.test(norm)) {
+      return { date: addDays(today, 2), source: 'relative' };
+    }
+    if (/завтра/.test(norm)) {
+      return { date: addDays(today, 1), source: 'relative' };
+    }
+    if (/сегодня/.test(norm)) {
+      return { date: today, source: 'relative' };
+    }
+
+    var explicit = norm.match(/(?:^|\s)(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?:\s|$)/);
+    if (explicit) {
+      var year = explicit[3] || today.slice(0, 4);
+      var key = year + '-' + explicit[2].padStart(2, '0') + '-' + explicit[1].padStart(2, '0');
+      var parsed = new Date(key + 'T00:00:00Z');
+      if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === key) {
+        return { date: key, source: 'explicit' };
+      }
+      return { date: null, source: 'invalid' };
+    }
+
+    for (var i = 0; i < DAY_PATTERNS.length; i++) {
+      if (DAY_PATTERNS[i].test(norm)) {
+        var curDay = new Date(today + 'T00:00:00Z').getUTCDay();
+        var offset = (i - curDay + 7) % 7;
+        if (offset === 0) offset = 7;
+        return { date: addDays(today, offset), weekday: WEEKDAYS[i], weekdayIndex: i, source: 'weekday' };
+      }
+    }
+
+    return { date: null, source: 'missing' };
+  }
+
+  function parseTime(text) {
+    var norm = AIHubSmartIntent.normalize(text);
+    var match = norm.match(/(?:^|\s)(?:в\s+|с\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|$|[.,-])/);
+    if (match) {
+      return {
+        hour: Number(match[1]),
+        minute: Number(match[2]),
+        formatted: String(match[1]).padStart(2, '0') + ':' + match[2]
+      };
+    }
+
+    var hourOnly = norm.match(/(?:^|\s)в\s+([01]?\d|2[0-3])\s+(?:час|часа|часов)(?:\s|$)/);
+    if (hourOnly) {
+      return {
+        hour: Number(hourOnly[1]),
+        minute: 0,
+        formatted: String(hourOnly[1]).padStart(2, '0') + ':00'
+      };
+    }
+
+    return null;
+  }
+
+  function parseDuration(text) {
+    var norm = AIHubSmartIntent.normalize(text);
+    var hours = norm.match(/(?:^|\s)(?:на|по|длительностью)\s+(\d{1,2})\s*(?:часов|часа|час|ч)(?:\s|$)/);
+    if (hours) {
+      var hm = Number(hours[1]) * 60;
+      if (hm >= 1 && hm <= 1440) return hm;
+    }
+
+    var minutes = norm.match(/(?:^|\s)(?:на|по|длительностью)\s+(\d{1,3})\s*(?:минуты|минут|минуту|мин)(?:\s|$)/);
+    if (minutes) {
+      var mv = Number(minutes[1]);
+      if (mv >= 1 && mv <= 999) return mv;
+    }
+
+    if (/на полчаса/.test(norm)) return 30;
+    if (/на полтора часа/.test(norm)) return 90;
+    if (/на час(?:\s|$)/.test(norm)) return 60;
+    return null;
+  }
+
+  function detectRecurrence(text) {
+    var norm = AIHubSmartIntent.normalize(text);
+    return /кажд|по понедельник|по вторник|по средам|по четверг|по пятниц|по суббот|по воскресень|всегда|все время|ежедневно|еженедельно/.test(norm);
+  }
+
+  function detectSubject(text) {
+    var norm = AIHubSmartIntent.normalize(text);
+    if (/биолог/.test(norm)) return 'Биология';
+    if (/хими/.test(norm)) return 'Химия';
+    if (/русск/.test(norm)) return 'Русский';
+    return '';
+  }
+
+  function detectAttendance(text) {
+    var norm = AIHubSmartIntent.normalize(text);
+    if (/лично|очно|вживую/.test(norm)) return 'live';
+    if (/онлайн|запись|в записи|вебинар/.test(norm)) return 'online';
+    return '';
+  }
+
+  function extractTitle(rawText) {
+    var title = String(rawText || '').trim();
+    title = title.replace(/^(?:пожалуйста\s+)?(?:добавь|добавить|создай|создать|запиши|записать|запланируй|внеси|поставь|напомни)\s+/i, '');
+
+    for (var i = 0; i < 4; i++) {
+      title = title
+        .replace(/^(?:на\s+)?(?:сегодня|завтра|послезавтра)\s+/i, '')
+        .replace(/^(?:задачу|событие|напоминание)\s*[:—-]?\s*/i, '')
+        .replace(/^(?:в\s+)?(?:гугл\s+|google\s+)?календар[ьея]\s+/i, '')
+        .trim();
+    }
+
+    title = title
+      .replace(/\s+в\s+(?:гугл\s+|google\s+)?календар[ьея]\s*$/i, '')
+      .replace(/\s+(?:на\s+)?(?:завтра|сегодня|послезавтра)\s*$/i, '')
+      .replace(/\s+в\s+(?:[01]?\d|2[0-3]):[0-5]\d\s*$/i, '')
+      .replace(/\s+на\s+\d{1,3}\s*(?:минут[ыу]?|мин|часов|часа|час|ч)\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!title || title.length > 250) return null;
+    return title.charAt(0).toUpperCase() + title.slice(1);
+  }
+
+  function parse(rawText, now) {
+    var normalized = AIHubSmartIntent.normalize(rawText);
+    var date = parseDate(normalized, now);
+    var time = parseTime(normalized);
+    var duration = parseDuration(normalized);
+    var recurrence = detectRecurrence(normalized);
+    var allDay = /весь день|на весь день/.test(normalized);
+    var title = extractTitle(rawText);
+    var subject = detectSubject(normalized);
+    var attendance = detectAttendance(normalized);
+
+    var missing = [];
+    if (!title) missing.push('title');
+    if (!date.date) missing.push('date');
+    if (!time && !allDay) missing.push('time');
+    if (time && !allDay && duration === null) missing.push('duration');
+    if (recurrence) missing.push('recurrence_scope');
+
+    return {
+      title: title,
+      date: date.date,
+      dateSource: date.source,
+      weekday: date.weekday || null,
+      weekdayIndex: date.weekdayIndex !== undefined ? date.weekdayIndex : null,
+      time: time,
+      durationMinutes: duration,
+      recurring: recurrence,
+      allDay: allDay,
+      subject: subject,
+      attendance: attendance,
+      timezone: tz(),
+      missing: missing,
+      requiresClarification: missing.length > 0,
+      requiresConfirmation: true
+    };
+  }
+
+  return {
+    parse: parse,
+    parseDate: parseDate,
+    parseTime: parseTime,
+    parseDuration: parseDuration,
+    detectRecurrence: detectRecurrence,
+    detectSubject: detectSubject,
+    detectAttendance: detectAttendance,
+    extractTitle: extractTitle,
+    addDays: addDays
+  };
+})();
+
+// ====================================================================
+// МОДУЛЬ: src/SmartCalendarSelector.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.1.0 — автоматический выбор целевого календаря.
+ *
+ * Гарантии:
+ * - НИКОГДА не выбирает calendars[0] как универсальный fallback!
+ * - Личные задачи ("положить 25 тысяч на карту") → primary ("Личный").
+ * - При неоднозначности или отсутствии календаря требует явный выбор пользователя.
+ * - Поддерживает пользовательские правила из Script Properties (CALENDAR_RULES_JSON).
+ */
+
+var AIHubSmartCalendarSelector = (function () {
+  'use strict';
+
+  var DEFAULT_RULES = [
+    {
+      category: 'personal',
+      patterns: [
+        'на карту', 'деньг', 'рубл', 'банк', 'покупк', 'купить', 'магазин',
+        'врач', 'поликлиник', 'стоматолог', 'оплатить', 'заплатить', 'закинуть',
+        'положить', 'посылк', 'парикмахер', 'продукты', 'домой', 'паспорт'
+      ],
+      calendar: 'primary'
+    },
+    {
+      category: 'biology',
+      patterns: [
+        'биолог', 'анатоми', 'генетик', 'ботаник', 'зоологи',
+        'водоросл', 'папоротник', 'экологи', 'организм'
+      ],
+      calendar: 'Биология'
+    },
+    {
+      category: 'chemistry',
+      patterns: [
+        'хими', 'окислен', 'восстановлен', 'овр', 'алкан', 'алкен',
+        'кислот', 'щелоч', 'химическ'
+      ],
+      calendar: 'Химия'
+    },
+    {
+      category: 'russian',
+      patterns: [
+        'русск', 'сочинен', 'орфограф', 'пунктуац', 'синтаксис', 'грамматик'
+      ],
+      calendar: 'Русский'
+    },
+    {
+      category: 'school',
+      patterns: [
+        'школ', 'классный час', 'учеба', 'трениров', 'подготовка ко сну'
+      ],
+      calendar: 'Учёба'
+    }
+  ];
+
+  function loadRules() {
+    try {
+      if (typeof AIHubConfig !== 'undefined') {
+        var custom = AIHubConfig.getJson('CALENDAR_RULES_JSON', null);
+        if (Array.isArray(custom) && custom.length) {
+          return custom.concat(DEFAULT_RULES);
+        }
+      }
+    } catch (ignored) {}
+    return DEFAULT_RULES;
+  }
+
+  function displayLabel(calendar) {
+    if (!calendar) return 'Не выбран';
+    if (calendar.primary === true || calendar === 'primary') return 'Личный';
+    var name = String(calendar.name || calendar);
+    if (/@/.test(name)) return 'Личный';
+    return name;
+  }
+
+  function detect(title) {
+    var text = AIHubSmartIntent.normalize(title);
+    var rules = loadRules();
+    var matches = [];
+
+    rules.forEach(function (rule) {
+      if (!rule || !Array.isArray(rule.patterns)) return;
+      var hit = rule.patterns.some(function (pat) {
+        return text.indexOf(AIHubSmartIntent.normalize(pat)) >= 0;
+      });
+      if (hit && !matches.some(function (m) { return m.calendar === rule.calendar; })) {
+        matches.push(rule);
+      }
+    });
+
+    if (matches.length === 0) {
+      return {
+        calendar: 'primary',
+        category: 'personal',
+        confidence: 'default',
+        requiresSelection: false
+      };
+    }
+
+    if (matches.length > 1) {
+      return {
+        calendar: null,
+        category: 'ambiguous',
+        confidence: 'ambiguous',
+        requiresSelection: true,
+        candidates: matches.map(function (r) { return r.calendar; })
+      };
+    }
+
+    return {
+      calendar: matches[0].calendar,
+      category: matches[0].category,
+      confidence: 'rule',
+      requiresSelection: false
+    };
+  }
+
+  function resolve(title, allowedCalendars) {
+    var result = detect(title);
+    if (result.requiresSelection) {
+      return result;
+    }
+
+    var calendars = Array.isArray(allowedCalendars) ? allowedCalendars : [];
+    var writable = calendars.filter(function (cal) {
+      return cal && cal.enabled !== false && cal.canWrite !== false;
+    });
+
+    var matching = writable.filter(function (cal) {
+      if (result.calendar === 'primary') {
+        return cal.primary === true || /@/.test(String(cal.name || ''));
+      }
+      return AIHubSmartIntent.normalize(cal.name) === AIHubSmartIntent.normalize(result.calendar);
+    });
+
+    if (matching.length !== 1) {
+      return {
+        calendar: null,
+        calendarId: null,
+        category: result.category,
+        requiresSelection: true,
+        reason: 'CALENDAR_NOT_UNIQUE_OR_UNAVAILABLE',
+        candidates: writable.map(function (c) {
+          return { id: c.id, name: displayLabel(c) };
+        })
+      };
+    }
+
+    return {
+      calendar: displayLabel(matching[0]),
+      rawName: matching[0].name,
+      calendarId: matching[0].id,
+      category: result.category,
+      confidence: result.confidence,
+      requiresSelection: false
+    };
+  }
+
+  return {
+    DEFAULT_RULES: DEFAULT_RULES,
+    displayLabel: displayLabel,
+    detect: detect,
+    resolve: resolve
+  };
+})();
+
+// ====================================================================
+// МОДУЛЬ: src/CalendarCleanup.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.1.0 — визуальное объединение строго совпадающих дубликатов
+ * и точная проверка конфликтов расписания.
+ *
+ * Гарантии:
+ * - НИКОГДА не удаляет оригинальные события из Google Calendar.
+ * - НЕ объединяет разные мероприятия, совпадающие только по времени (это конфликт, не дубликат!).
+ * - Сохраняет eventId, calendarId, etag, recurringEventId и originalStartTime каждого оригинала.
+ */
+
+var AIHubCalendarCleanup = (function () {
+  'use strict';
+
+  function normalizeTitle(title) {
+    return String(title || '')
+      .toLowerCase()
+      .replace(/ё/g, 'е')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function timestamp(value) {
+    if (value instanceof Date) return value.getTime();
+    if (typeof value === 'number') return value;
+    if (!value) return NaN;
+    return new Date(value).getTime();
+  }
+
+  function makeKey(event) {
+    var title = normalizeTitle(event.title);
+    var start = timestamp(event.start);
+    var end = timestamp(event.end);
+    if (!title || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+      return null;
+    }
+    return JSON.stringify([
+      title,
+      start,
+      end,
+      Boolean(event.allDay),
+      String(event.location || '').trim().toLowerCase()
+    ]);
+  }
+
+  function groupForDisplay(events) {
+    var groups = Object.create(null);
+    var result = [];
+
+    (events || []).forEach(function (event) {
+      var key = makeKey(event);
+      var sourceMeta = {
+        eventId: event.id || event.eventId || '',
+        calendarId: event.calendarId || '',
+        calendarName: event.calendarName || '',
+        etag: event.etag || '',
+        recurringEventId: event.recurringEventId || '',
+        originalStartTime: event.originalStartTime || null
+      };
+
+      if (!key) {
+        result.push(Object.assign({}, event, {
+          sources: [sourceMeta],
+          duplicateCount: 0
+        }));
+        return;
+      }
+
+      if (!groups[key]) {
+        groups[key] = Object.assign({}, event, {
+          sources: [sourceMeta],
+          duplicateCount: 0,
+          protected: Boolean(event.protected)
+        });
+        result.push(groups[key]);
+        return;
+      }
+
+      groups[key].sources.push(sourceMeta);
+      groups[key].duplicateCount += 1;
+      groups[key].protected = groups[key].protected || Boolean(event.protected);
+    });
+
+    return result.sort(function (a, b) {
+      return timestamp(a.start) - timestamp(b.start);
+    });
+  }
+
+  function overlaps(first, second) {
+    var a = timestamp(first.start);
+    var b = timestamp(first.end);
+    var c = timestamp(second.start);
+    var d = timestamp(second.end);
+    if (![a, b, c, d].every(Number.isFinite) || b <= a || d <= c) {
+      throw new Error('INVALID_CALENDAR_INTERVAL');
+    }
+    return a < d && b > c;
+  }
+
+  function overlapMinutes(first, second) {
+    if (!overlaps(first, second)) return 0;
+    var start = Math.max(timestamp(first.start), timestamp(second.start));
+    var end = Math.min(timestamp(first.end), timestamp(second.end));
+    return Math.ceil((end - start) / 60000);
+  }
+
+  function findConflicts(events) {
+    var list = groupForDisplay((events || []).filter(function (event) {
+      return event.cancelled !== true && event.transparency !== 'transparent' && !event.allDay;
+    }));
+
+    var conflicts = [];
+    for (var i = 0; i < list.length; i++) {
+      for (var j = i + 1; j < list.length; j++) {
+        if (!overlaps(list[i], list[j])) continue;
+        conflicts.push({
+          first: list[i],
+          second: list[j],
+          overlapMinutes: overlapMinutes(list[i], list[j]),
+          protectedConflict: Boolean(list[i].protected) || Boolean(list[j].protected)
+        });
+      }
+    }
+    return conflicts;
+  }
+
+  function checkCandidate(candidate, events) {
+    var grouped = groupForDisplay((events || []).filter(function (event) {
+      return event.cancelled !== true && event.transparency !== 'transparent' && !event.allDay;
+    }));
+    return grouped.filter(function (event) {
+      if (candidate.eventId && candidate.calendarId &&
+          event.sources.some(function (s) {
+            return s.eventId === candidate.eventId && s.calendarId === candidate.calendarId;
+          })) {
+        return false;
+      }
+      return overlaps(candidate, event);
+    }).map(function (event) {
+      return {
+        event: event,
+        minutes: overlapMinutes(candidate, event),
+        protected: Boolean(event.protected)
+      };
+    });
+  }
+
+  return {
+    normalizeTitle: normalizeTitle,
+    groupForDisplay: groupForDisplay,
+    findConflicts: findConflicts,
+    checkCandidate: checkCandidate,
+    overlaps: overlaps,
+    overlapMinutes: overlapMinutes
+  };
+})();
+
+// ====================================================================
+// МОДУЛЬ: src/LocalConversation.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.1.0 — локальные приветствия, благодарности и проверка связи (0 токенов LLM).
+ *
+ * Гарантии:
+ * - Не перехватывает содержательные запросы ("Привет, помоги решить задачу по химии" → LLM).
+ * - Не хранит персональное имя владельца в исходном коде (берётся из OWNER_DISPLAY_NAME при наличии).
+ */
+
+var AIHubLocalConversation = (function () {
+  'use strict';
+
+  function ownerNameSuffix() {
+    try {
+      if (typeof AIHubConfig !== 'undefined') {
+        var name = String(AIHubConfig.get('OWNER_DISPLAY_NAME', '') || '').trim();
+        if (name && name.length <= 40) return ', ' + name;
+      }
+    } catch (ignored) {}
+    return '';
+  }
+
+  function pick(items) {
+    return items[Math.floor(Math.random() * items.length)];
+  }
+
+  function handle(rawText) {
+    var text = AIHubSmartIntent.normalize(rawText);
+    var suffix = ownerNameSuffix();
+
+    if (/^(привет|прив|приветик|ку|хай|хелло|hello|hi|здаров|здарова|дарова|здравствуйте|здравствуй|добрый день|добрый вечер|доброе утро)$/.test(text)) {
+      return {
+        handled: true,
+        tokens: 0,
+        text: pick([
+          'Привет' + suffix + '! 👋 Чем займёмся?',
+          'Привет! 😊 Готов помочь с учёбой, кодом или расписанием.',
+          'На связи! ⚡ Расписание, финансы или задачи работают даже без нейросети.'
+        ])
+      };
+    }
+
+    if (/^(спасибо|спс|благодарю|спасибки|спасибо большое|большое спасибо)$/.test(text)) {
+      return {
+        handled: true,
+        tokens: 0,
+        text: pick([
+          'Всегда пожалуйста! 😊',
+          'Обращайся! 💜',
+          'Рад помочь! 🚀'
+        ])
+      };
+    }
+
+    if (/^(пока|до свидания|до встречи|покеда)$/.test(text)) {
+      return {
+        handled: true,
+        tokens: 0,
+        text: pick([
+          'Пока! 👋 Хорошего дня!',
+          'До встречи' + suffix + '! 😊'
+        ])
+      };
+    }
+
+    if (/^(ты тут|ты здесь|ты работаешь|как дела|ты на связи|ау)$/.test(text)) {
+      return {
+        handled: true,
+        tokens: 0,
+        text: 'Я на связи и готов помочь! ⚡ (Локальный ответ · 0 токенов)'
+      };
+    }
+
+    return { handled: false };
+  }
+
+  return { handle: handle };
+})();
+
+// ====================================================================
+// МОДУЛЬ: src/ConversationState.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.1.0 — хранение состояния многошагового диалога и черновиков (атомарно, только владелец).
+ */
+
+var AIHubConversationState = (function () {
+  'use strict';
+
+  var PREFIX = 'AIHUB_DIALOG_V2_';
+  var DRAFT_PREFIX = 'AIHUB_DRAFT_V2_';
+  var TTL_MS = 15 * 60 * 1000;
+
+  var ALLOWED_STATES = [
+    'WAITING_FOR_DATE',
+    'WAITING_FOR_TIME',
+    'WAITING_FOR_DURATION',
+    'WAITING_FOR_CALENDAR',
+    'WAITING_FOR_EVENT_SELECTION',
+    'WAITING_FOR_RECURRENCE_SCOPE',
+    'WAITING_FOR_CONFLICT_RESOLUTION',
+    'WAITING_FOR_PLAN_CONFIRMATION'
+  ];
+
+  function properties() {
+    return PropertiesService.getScriptProperties();
+  }
+
+  function ownerId() {
+    return String(properties().getProperty('OWNER_ID') || '');
+  }
+
+  function validateOwner(userId) {
+    if (!ownerId() || String(userId) !== ownerId()) {
+      throw new Error('ACCESS_DENIED');
+    }
+  }
+
+  function key(userId) {
+    validateOwner(userId);
+    return PREFIX + String(userId);
+  }
+
+  function get(userId) {
+    var raw = properties().getProperty(key(userId));
+    if (!raw) return null;
+    try {
+      var rec = JSON.parse(raw);
+      if (!rec || ALLOWED_STATES.indexOf(rec.state) < 0 || !Number.isFinite(rec.expiresAt) || rec.expiresAt <= Date.now()) {
+        return null;
+      }
+      return rec;
+    } catch (ignored) {
+      return null;
+    }
+  }
+
+  function save(userId, state, draftId) {
+    validateOwner(userId);
+    if (ALLOWED_STATES.indexOf(state) < 0) throw new Error('INVALID_DIALOG_STATE');
+    if (typeof draftId !== 'string' || !/^[a-zA-Z0-9_-]{8,120}$/.test(draftId)) {
+      throw new Error('INVALID_DRAFT_ID');
+    }
+    var rec = {
+      state: state,
+      draftId: draftId,
+      version: Utilities.getUuid(),
+      createdAt: Date.now(),
+      expiresAt: Date.now() + TTL_MS
+    };
+    properties().setProperty(key(userId), JSON.stringify(rec));
+    return rec;
+  }
+
+  function saveDraft(userId, draftObj) {
+    validateOwner(userId);
+    var id = (draftObj && draftObj.id && /^[a-zA-Z0-9_-]{8,120}$/.test(draftObj.id))
+      ? draftObj.id
+      : ('draft_' + Utilities.getUuid().slice(0, 12));
+    var payload = Object.assign({}, draftObj, {
+      id: id,
+      updatedAt: Date.now(),
+      expiresAt: Date.now() + TTL_MS
+    });
+    properties().setProperty(DRAFT_PREFIX + id, JSON.stringify(payload));
+    return payload;
+  }
+
+  function getDraft(userId, draftId) {
+    validateOwner(userId);
+    if (!draftId) return null;
+    var raw = properties().getProperty(DRAFT_PREFIX + draftId);
+    if (!raw) return null;
+    try {
+      var d = JSON.parse(raw);
+      if (!d || (d.expiresAt && d.expiresAt <= Date.now())) {
+        properties().deleteProperty(DRAFT_PREFIX + draftId);
+        return null;
+      }
+      return d;
+    } catch (ignored) {
+      return null;
+    }
+  }
+
+  function clear(userId) {
+    var existing = get(userId);
+    if (existing && existing.draftId) {
+      properties().deleteProperty(DRAFT_PREFIX + existing.draftId);
+    }
+    properties().deleteProperty(key(userId));
+  }
+
+  function currentPrompt(userId) {
+    var rec = get(userId);
+    if (!rec) return null;
+    var prompts = {
+      WAITING_FOR_DATE: 'На какую дату запланировать?',
+      WAITING_FOR_TIME: 'На какое время поставить задачу?',
+      WAITING_FOR_DURATION: 'Сколько времени займёт задача?',
+      WAITING_FOR_CALENDAR: 'В какой календарь добавить событие?',
+      WAITING_FOR_EVENT_SELECTION: 'Какое событие необходимо изменить?',
+      WAITING_FOR_RECURRENCE_SCOPE: 'Только одно событие или все будущие повторения?',
+      WAITING_FOR_CONFLICT_RESOLUTION: 'Как поступить с пересечением событий?',
+      WAITING_FOR_PLAN_CONFIRMATION: 'Подтверди подготовленные изменения.'
+    };
+    return prompts[rec.state] || null;
+  }
+
+  return {
+    ALLOWED_STATES: ALLOWED_STATES,
+    get: get,
+    save: save,
+    saveDraft: saveDraft,
+    getDraft: getDraft,
+    clear: clear,
+    currentPrompt: currentPrompt
+  };
+})();
+
+// ====================================================================
 // МОДУЛЬ: src/Calendar.gs
 // ====================================================================
 
@@ -4960,11 +6136,47 @@ const AIHubCalendar = {
     return { selected: selected, report: report };
   },
 
+  displayName(name, isPrimary) {
+    if (isPrimary === true || /@/.test(String(name || ""))) return "Личный";
+    return String(name || "Личный");
+  },
+
+  writableCalendarsMetadata() {
+    const selected = this.selectedCalendars();
+    let available = [];
+    try {
+      available = CalendarApp.getAllCalendars();
+    } catch (ignored) {
+      available = [];
+    }
+    return selected.map(item => {
+      const cal = available.find(c => c.getId() === item.id) || null;
+      const isPrimary = Boolean(
+        item.primary === true ||
+        (cal && typeof cal.isMyPrimaryCalendar === "function" && cal.isMyPrimaryCalendar()) ||
+        /@/.test(String(item.name || ""))
+      );
+      return {
+        id: item.id,
+        name: item.name,
+        displayName: this.displayName(item.name, isPrimary),
+        primary: isPrimary,
+        enabled: true,
+        canWrite: Boolean(cal ? (typeof cal.isOwnedByMe === "function" ? cal.isOwnedByMe() : true) : true)
+      };
+    });
+  },
+
   resolveCalendar(nameOrId) {
     const list = this.selectedCalendars();
     if (!list.length) return null;
-    if (!nameOrId) return list[0];
+    if (!nameOrId) return null; // НИКОГДА не возвращаем list[0] вслепую!
     const norm = AIHubSecurity.normalize(nameOrId);
+    if (norm === "primary" || norm === "личный" || norm === "основной") {
+      const meta = this.writableCalendarsMetadata();
+      const prim = meta.find(c => c.primary);
+      return prim ? { id: prim.id, name: prim.displayName } : null;
+    }
     const byId = list.find(c => c.id === nameOrId);
     if (byId) return byId;
     const exact = list.find(c => AIHubSecurity.normalize(c.name) === norm);
@@ -5109,19 +6321,77 @@ const AIHubCalendar = {
     if (!data.events.length) {
       return out + "🎉 Мероприятий нет.\n\n⚡ Использовано 0 токенов.";
     }
-    data.events.forEach((item, idx) => {
+    const items = (typeof AIHubCalendarCleanup !== "undefined")
+      ? AIHubCalendarCleanup.groupForDisplay(data.events.map(e => Object.assign({}, e, { protected: this.isProtectedTitle(e.title) })))
+      : data.events;
+    let dupTotal = 0;
+    items.forEach((item, idx) => {
       const timeStr = item.allDay ? "Весь день" : (this.fmt(item.start) + "–" + this.fmt(item.end));
       const lockMark = this.isProtectedTitle(item.title) ? " 🛡" : "";
-      const repMark = item.recurring ? " 🔁" : "";
+      const repMark = (item.recurring || item.duplicateCount > 0) ? " 🔁" : "";
+      const calLabel = item.duplicateCount > 0
+        ? item.sources.map(s => this.displayName(s.calendarName)).filter((v, i, a) => a.indexOf(v) === i).join(" + ")
+        : this.displayName(item.calendarName);
+      dupTotal += Number(item.duplicateCount || 0);
       out += (idx + 1) + ". " + this.icon(item.calendarName) + " " +
         item.title + lockMark + repMark + "\n";
-      out += "   🕐 " + timeStr + " · 📂 " + item.calendarName + "\n";
+      out += "   🕐 " + timeStr + " · 📂 " + calLabel + "\n";
       if (item.location) {
         out += "   📍 " + item.location + "\n";
       }
     });
+    if (dupTotal > 0) {
+      out += "\nℹ️ Визуально объединено дубликатов: " + dupTotal + " (оригиналы не удалялись; подробности: /duplicates).";
+    }
     out += "\n⚡ Использовано 0 токенов.";
     return out;
+  },
+
+  formatDuplicates(now) {
+    if (!this.selectedCalendars().length) {
+      return "🔁 Поиск дубликатов\n\nКалендари ещё не подключены.";
+    }
+    const cur = now || new Date();
+    const end = new Date(cur.getTime() + 7 * 86400000);
+    const all = this.eventsBetween(cur, end).map(e => Object.assign({}, e, { protected: this.isProtectedTitle(e.title) }));
+    const grouped = AIHubCalendarCleanup.groupForDisplay(all).filter(g => g.duplicateCount > 0);
+    let out = "🔁 Дублирующиеся события (7 дней)\n\n";
+    if (!grouped.length) {
+      return out + "✅ Строгих дубликатов не найдено.\n\n⚡ Использовано 0 токенов.";
+    }
+    grouped.slice(0, 12).forEach((g, idx) => {
+      const timeStr = g.allDay ? "Весь день" : (this.fmt(g.start, "dd.MM HH:mm") + "–" + this.fmt(g.end));
+      const srcList = g.sources.map(s => this.displayName(s.calendarName)).join(", ");
+      out += (idx + 1) + ". " + g.title + " (" + timeStr + ")\n   Источники: " + srcList + "\n";
+    });
+    out += "\n⚠️ Оригинальные события в Google Calendar НЕ удаляются автоматически.\n⚡ Использовано 0 токенов.";
+    return out;
+  },
+
+  formatAudit(now) {
+    if (!this.selectedCalendars().length) {
+      return "🧭 Аудит календаря\n\nКалендари ещё не подключены.";
+    }
+    const cur = now || new Date();
+    const end = new Date(cur.getTime() + 7 * 86400000);
+    const all = this.eventsBetween(cur, end).map(e => Object.assign({}, e, { protected: this.isProtectedTitle(e.title) }));
+    const grouped = AIHubCalendarCleanup.groupForDisplay(all);
+    const dups = grouped.filter(g => g.duplicateCount > 0).length;
+    const conflicts = AIHubCalendarCleanup.findConflicts(all);
+    const protectedCount = grouped.filter(g => g.protected).length;
+    return [
+      "🧭 Аудит календаря (ближайшие 7 дней)",
+      "",
+      "• Всего записей (с дублями): " + all.length,
+      "• Уникальных событий: " + grouped.length,
+      "• Групп дубликатов: " + dups,
+      "• Пересечений (конфликтов): " + conflicts.length,
+      "• Защищённых событий (🛡): " + protectedCount,
+      "• Режим записи: " + (AIHubConfig.calendarWriteEnabled() ? "включён (с подтверждением)" : "только чтение"),
+      "",
+      "Подробности: /duplicates · /conflicts",
+      "⚡ Использовано 0 токенов."
+    ].join("\n");
   },
 
   formatWeekSchedule(now) {
@@ -5466,11 +6736,32 @@ const AIHubCalendarPlanner = {
       if (act.action === "create") {
         const cal = AIHubCalendar.resolveCalendar(act.calendar);
         if (!cal) {
-          errors.push("Календарь не найден: " + (act.calendar || "не указан"));
+          errors.push("Календарь не определён или недоступен: " + (act.calendar || "не указан"));
           continue;
         }
         const ymd = act.targetDate || act.sourceDate || AIHubCalendar.dateKey(curNow, tz);
-        if (!act.title || !this.isValidTime(act.startTime)) {
+        if (!act.title) {
+          errors.push("Для создания события нужно название.");
+          continue;
+        }
+        // Событие «Весь день» с исключительной датой окончания (Google Calendar: +1 день)
+        if (act.allDay === true) {
+          const allStart = AIHubCalendar.zonedDate(ymd, 0, 0, tz);
+          const nextYmd = AIHubCalendar.addDaysToYmd(ymd, 1);
+          const allEndExclusive = AIHubCalendar.zonedDate(nextYmd, 0, 0, tz);
+          prepared.push({
+            type: "create",
+            allDay: true,
+            calendarId: cal.id,
+            calendarName: AIHubCalendar.displayName(cal.name),
+            title: act.title,
+            newStartMs: allStart.getTime(),
+            newEndMs: allEndExclusive.getTime(),
+            ymd: ymd
+          });
+          continue;
+        }
+        if (!this.isValidTime(act.startTime)) {
           errors.push("Для создания события нужны название и время начала (ЧЧ:ММ).");
           continue;
         }
@@ -5705,10 +6996,11 @@ const AIHubCalendarPlanner = {
     let out = (pending.needsExtraWarning ? "⚠️ Требуется особое подтверждение\n\n" : "📅 Предлагаемый план изменений\n\n");
     pending.operations.forEach((op, idx) => {
       if (op.type === "create") {
+        const whenStr = op.allDay
+          ? (op.ymd + " (Весь день)")
+          : (AIHubCalendar.fmt(new Date(op.newStartMs), "dd.MM.yyyy HH:mm") + "–" + AIHubCalendar.fmt(new Date(op.newEndMs)));
         out += (idx + 1) + ". ➕ Создать: " + op.title + "\n" +
-          "   📂 " + op.calendarName + " · " +
-          AIHubCalendar.fmt(new Date(op.newStartMs), "dd.MM.yyyy HH:mm") + "–" +
-          AIHubCalendar.fmt(new Date(op.newEndMs)) + "\n\n";
+          "   📂 " + AIHubCalendar.displayName(op.calendarName) + " · " + whenStr + "\n\n";
       } else if (op.type === "delete") {
         out += (idx + 1) + ". 🗑 Удалить: " + op.snapshot.title +
           (op.scope === "series" ? " (ВСЯ СЕРИЯ!)" : "") + "\n" +
@@ -5784,6 +7076,16 @@ const AIHubCalendarPlanner = {
             const start = new Date(op.newStartMs);
             const end = new Date(op.newEndMs);
             if (!cal) throw new Error("CALENDAR_ACCESS_DENIED");
+            if (op.allDay === true) {
+              if (typeof cal.createAllDayEvent === "function") {
+                cal.createAllDayEvent(op.title, start, end);
+              } else {
+                cal.createEvent(op.title, start, end);
+              }
+              results.push("✅ Создано (весь день): " + op.title + " (" + (op.ymd || AIHubCalendar.fmt(start, "dd.MM")) + ")");
+              AIHubStorage.logAction("calendar_create_allday", op.title, "ok");
+              continue;
+            }
             if (AIHubCalendar.findDuplicate(op.calendarId, op.title, start, end)) {
               results.push("⏭ Дубликат пропущен: " + op.title);
               continue;
@@ -5981,7 +7283,7 @@ const AIHubRouter = {
     const s = AIHubSecurity.normalize(text);
     if (!s) return { category: "unknown", confidence: 0 };
 
-    if (/^(передай|отправь|перешли)( это)? (агенту|в расписание|в календарь|в учебу|мне)/.test(s)) {
+    if (/(передай|отправь|перешли)/.test(s) && /^(передай|отправь|перешли)( это)? (агенту|в расписание|в календарь|в учебу|мне)/.test(s)) {
       return { category: "forward", confidence: 0.95 };
     }
 
@@ -5991,6 +7293,18 @@ const AIHubRouter = {
 
     if (/(напиши код|исправь код|найди ошибку|ошибка в коде|программирован|скрипт|python|javascript|typescript|html|css|sql|c\+\+|rust|go\b|apps script|json-парсер|алгоритм)/.test(s)) {
       return { category: "code", confidence: 0.9 };
+    }
+
+    // Единый приоритет SmartIntent: создание/перенос/перестройка/просмотр календаря
+    if (typeof AIHubSmartIntent !== "undefined") {
+      const si = AIHubSmartIntent.detect(text);
+      if ([
+        "CREATE_EVENT", "MOVE_EVENT", "DELETE_EVENT", "UPDATE_EVENT",
+        "REBUILD_SCHEDULE", "APPLY_PLAN", "CANCEL_PLAN", "VIEW_SCHEDULE",
+        "FREE_TIME", "DUPLICATES", "CLARIFY"
+      ].indexOf(si.intent) >= 0) {
+        return { category: "calendar", confidence: 0.96, smartIntent: si };
+      }
     }
 
     if (/(расписани|календар|перенес|перестро|отмени событи|удали событи|добавь событи|создай событи|что у меня (сегодня|завтра|послезавтра|на неделе)|свободн(ое|ые) (время|окн)|загруженност|следующее мероприяти|домашку с )/.test(s)) {
@@ -7472,6 +8786,7 @@ const AIHubMain = {
       AIHubMiniApp.handle(message, {
         reply: (txt) => AIHubTelegram.send(txt),
         localCommand: (req) => this.handleLocalMiniAppCommand(req.command, startedMa, message.date),
+        createEvent: (req) => this.startCreateEventDraftFromMiniApp(req, message.from.id),
         preparePrompt: (req) => {
           const pending = AIHubMiniApp.storePendingTask(req);
           AIHubTelegram.send(pending.previewText, pending.markup);
@@ -7490,13 +8805,18 @@ const AIHubMain = {
     let handled = true;
     const cmd = String(command || "").trim();
 
-    if (cmd === "/today") AIHubTelegram.send(AIHubCalendar.formatDaySchedule(0), AIHubKeyboard.calendarQuick());
-    else if (cmd === "/tomorrow") AIHubTelegram.send(AIHubCalendar.formatDaySchedule(1), AIHubKeyboard.calendarQuick());
-    else if (cmd === "/week") AIHubTelegram.send(AIHubCalendar.formatWeekSchedule(), AIHubKeyboard.calendarQuick());
+    if (cmd === "/today") { AIHubConfig.set("LAST_CAL_ACTION", "view_schedule"); AIHubTelegram.send(AIHubCalendar.formatDaySchedule(0), AIHubKeyboard.calendarQuick()); }
+    else if (cmd === "/tomorrow") { AIHubConfig.set("LAST_CAL_ACTION", "view_schedule"); AIHubTelegram.send(AIHubCalendar.formatDaySchedule(1), AIHubKeyboard.calendarQuick()); }
+    else if (cmd === "/week") { AIHubConfig.set("LAST_CAL_ACTION", "view_schedule"); AIHubTelegram.send(AIHubCalendar.formatWeekSchedule(), AIHubKeyboard.calendarQuick()); }
     else if (cmd === "/next") AIHubTelegram.send(AIHubCalendar.formatNextEvent());
     else if (cmd === "/free") AIHubTelegram.send(AIHubCalendar.formatFreeSlots(0));
     else if (cmd === "/homework") AIHubTelegram.send(AIHubCalendar.formatHomework());
     else if (cmd === "/conflicts") AIHubTelegram.send(AIHubCalendar.formatConflicts());
+    else if (cmd === "/duplicates") AIHubTelegram.send(AIHubCalendar.formatDuplicates());
+    else if (cmd === "/calendar_audit") AIHubTelegram.send(AIHubCalendar.formatAudit());
+    else if (cmd === "/pending") AIHubTelegram.send(this.formatPendingStatus());
+    else if (cmd === "/models") AIHubTelegram.send(AIHubArena.formatModelsList());
+    else if (cmd === "/model_status") AIHubTelegram.send(AIHubArena.formatModelStatus());
     else if (cmd === "/stats") AIHubTelegram.send(AIHubStats.formatTelegram());
     else if (cmd === "/help") AIHubTelegram.send(AIHubMiniApp.formatHelp(), AIHubKeyboard.main());
     else {
@@ -7557,15 +8877,408 @@ const AIHubMain = {
     }
     AIHubConfig.set("PROVIDER", "giga");
     AIHubStorage.logAction("provider", "Переключено на GigaChat.", "ok");
+    const configured = AIHubConfig.hasSecret("GIGA_AUTH");
+    let reachableText = "";
+    if (!configured) {
+      reachableText = "Ключ GIGA_AUTH не задан (configured=false).";
+    } else {
+      const scope = (typeof HubGigaConnection !== "undefined") ? HubGigaConnection.resolvedScope() : "GIGACHAT_API_PERS";
+      const netErrKey = "hub_giga_net_err_" + HubFinanceConfig.sha256Short(scope, 12);
+      const cachedErr = AIHubConfig.cache().get(netErrKey);
+      if (cachedErr) {
+        reachableText = "⚠️ GigaChat выбран, но подключение сейчас недоступно (" + cachedErr + "). Локальные команды продолжают работать. Автоперехода на Arena нет.";
+      } else {
+        reachableText = "selected=true · configured=true (для проверки доступности: /check_giga).";
+      }
+    }
     AIHubTelegram.send(
-      "🟢 GigaChat активирован.\n" +
-      "Обращения к Arena API остановлены."
+      "🟢 GigaChat выбран.\n" + reachableText + "\nОбращения к Arena API остановлены."
     );
+  },
+
+  formatPendingStatus() {
+    const pending = AIHubConfig.getJson(AIHubCalendarPlanner.PENDING_KEY, null);
+    if (pending && Date.now() <= pending.expires) {
+      return AIHubCalendarPlanner.formatPreview(pending);
+    }
+    const owner = AIHubConfig.get("OWNER_ID", "");
+    if (owner && typeof AIHubConversationState !== "undefined") {
+      const st = AIHubConversationState.get(owner);
+      if (st) {
+        const prompt = AIHubConversationState.currentPrompt(owner) || "";
+        return "⏳ Есть незавершённое действие (" + st.state + ").\n" + prompt + "\nОтменить: /cancel";
+      }
+    }
+    const last = AIHubConfig.get("LAST_CAL_ACTION", "");
+    if (last === "view_schedule") {
+      return "⚠️ Сейчас нет подготовленных изменений. Предыдущий запрос привёл только к просмотру расписания. Давай сначала составим план.";
+    }
+    return "ℹ️ Нет ожидающих планов или черновиков изменений календаря.";
+  },
+
+  promptDraftStep(userId, draft) {
+    if (!draft.date) {
+      AIHubConversationState.save(userId, "WAITING_FOR_DATE", draft.id);
+      AIHubTelegram.send(
+        "📅 Создание события\n\n📝 " + draft.title + "\n📆 Дата не указана\n\nНа какую дату запланировать? (например: завтра, 25.12.2026)"
+      );
+      return;
+    }
+    if (!draft.calendarId && draft.requiresCalendarSelection) {
+      const cals = AIHubCalendar.writableCalendarsMetadata();
+      AIHubConversationState.save(userId, "WAITING_FOR_CALENDAR", draft.id);
+      AIHubTelegram.send(
+        "📅 Создание события\n\n📝 " + draft.title + "\n📆 " + draft.date + "\n\nВ какой календарь добавить событие?",
+        AIHubKeyboard.calendarPicker(draft.id, cals)
+      );
+      return;
+    }
+    const calLabel = draft.calendarName || "Личный";
+    if (!draft.allDay && !draft.time) {
+      AIHubConversationState.save(userId, "WAITING_FOR_TIME", draft.id);
+      AIHubTelegram.send(
+        "📅 Создание события\n\n📝 " + draft.title + "\n📆 " + draft.date + "\n📂 " + calLabel + "\n🕐 Время не указано\n\nКогда запланировать?\n\n⚡ Использовано 0 токенов.",
+        AIHubKeyboard.timePicker(draft.id)
+      );
+      return;
+    }
+    if (!draft.allDay && !draft.durationMinutes) {
+      AIHubConversationState.save(userId, "WAITING_FOR_DURATION", draft.id);
+      AIHubTelegram.send(
+        "📅 Создание события\n\n📝 " + draft.title + "\n📆 " + draft.date + " в " + draft.time + "\n📂 " + calLabel + "\n\nСколько времени займёт задача?",
+        AIHubKeyboard.durationPicker(draft.id)
+      );
+      return;
+    }
+    AIHubConversationState.save(userId, "WAITING_FOR_PLAN_CONFIRMATION", draft.id);
+    const whenText = draft.allDay
+      ? (draft.date + " (Весь день)")
+      : (draft.date + " · " + draft.time + " (" + draft.durationMinutes + " мин.)");
+    AIHubTelegram.send(
+      "📅 Предварительный просмотр\n\n📝 " + draft.title + "\n📆 " + whenText + "\n📂 " + calLabel +
+      "\n\nДобавить в Google Calendar?\n⚡ Использовано 0 токенов.",
+      AIHubKeyboard.draftConfirm(draft.id)
+    );
+  },
+
+  startCreateEventDraft(rawText, userId, preset) {
+    const parsed = preset || AIHubCalendarNaturalParser.parse(rawText, new Date());
+    const meta = AIHubCalendar.writableCalendarsMetadata();
+    const picked = AIHubSmartCalendarSelector.resolve(
+      preset && preset.calendarCategory ? (preset.calendarCategory + " " + parsed.title) : (parsed.title || rawText),
+      meta
+    );
+    const draft = AIHubConversationState.saveDraft(userId, {
+      kind: "create",
+      title: parsed.title || "Новая задача",
+      date: parsed.date || null,
+      time: parsed.time ? (typeof parsed.time === "string" ? parsed.time : parsed.time.formatted) : null,
+      durationMinutes: parsed.durationMinutes || null,
+      allDay: Boolean(parsed.allDay),
+      recurring: Boolean(parsed.recurring),
+      calendarId: picked.calendarId || null,
+      calendarName: picked.calendar || null,
+      requiresCalendarSelection: Boolean(picked.requiresSelection)
+    });
+    AIHubConfig.set("LAST_CAL_ACTION", "draft_created");
+    this.promptDraftStep(userId, draft);
+  },
+
+  startCreateEventDraftFromMiniApp(req, userId) {
+    this.startCreateEventDraft(req.title, userId, {
+      title: req.title,
+      date: req.date,
+      time: req.time,
+      durationMinutes: req.durationMinutes,
+      allDay: req.allDay,
+      recurring: req.recurring,
+      calendarCategory: req.calendarCategory
+    });
+  },
+
+  handleRebuildSchedule(rawText, userId) {
+    const parsed = AIHubCalendarNaturalParser.parse(rawText, new Date());
+    if (!parsed.date || !parsed.time) {
+      AIHubTelegram.send(
+        "📅 Чтобы безопасно перестроить расписание без лишних догадок, уточни:\n" +
+        "• предмет или событие;\n• день недели / дату;\n• время начала (ЧЧ:ММ) и длительность.\n\nИзменения не внесены. ⚡ Использовано 0 токенов."
+      );
+      return;
+    }
+    const dur = parsed.durationMinutes || 60;
+    const tz = AIHubConfig.timezone();
+    const start = AIHubCalendar.zonedDate(parsed.date, parsed.time.hour, parsed.time.minute, tz);
+    const end = new Date(start.getTime() + dur * 60000);
+    let existing = [];
+    try {
+      existing = AIHubCalendar.eventsForDay(parsed.date).events.map(e =>
+        Object.assign({}, e, { protected: AIHubCalendar.isProtectedTitle(e.title) })
+      );
+    } catch (ignored) {
+      existing = [];
+    }
+    const conflicts = AIHubCalendarCleanup.checkCandidate({
+      title: parsed.subject || parsed.title || "Занятие",
+      start: start,
+      end: end
+    }, existing);
+
+    const draft = AIHubConversationState.saveDraft(userId, {
+      kind: "rebuild",
+      title: parsed.subject ? (parsed.subject + " — занятие") : (parsed.title || "Занятие"),
+      date: parsed.date,
+      time: parsed.time.formatted,
+      durationMinutes: dur,
+      recurring: Boolean(parsed.recurring),
+      calendarId: null,
+      calendarName: parsed.subject || "Личный",
+      conflicts: conflicts.map(c => ({ title: c.event.title, minutes: c.minutes, protected: c.protected }))
+    });
+    AIHubConfig.set("LAST_CAL_ACTION", "plan_created");
+
+    if (conflicts.length) {
+      const hasProt = conflicts.some(c => c.protected);
+      AIHubConversationState.save(userId, "WAITING_FOR_CONFLICT_RESOLUTION", draft.id);
+      const lines = [
+        "⚠️ Обнаружен конфликт расписания",
+        "",
+        "Новое занятие: " + (parsed.subject || draft.title) + " · " + parsed.date + " " + parsed.time.formatted + "–" + AIHubCalendar.fmt(end),
+        "",
+        "В это время запланировано:"
+      ];
+      conflicts.forEach(c => {
+        lines.push((c.protected ? "🛡 " : "• ") + c.event.title + " — " + AIHubCalendar.fmt(c.event.start) + "–" + AIHubCalendar.fmt(c.event.end) + " (пересечение " + c.minutes + " мин.)");
+      });
+      if (hasProt) {
+        lines.push("", "Защищённое событие нельзя сдвигать автоматически.");
+      }
+      lines.push("", "Как поступить? И применить только к ближайшему разу или ко всем будущим?");
+      lines.push("⚡ Использовано 0 токенов.");
+      AIHubTelegram.send(lines.join("\n"), AIHubKeyboard.conflictChoices(draft.id));
+      return;
+    }
+
+    AIHubConversationState.save(userId, "WAITING_FOR_PLAN_CONFIRMATION", draft.id);
+    AIHubTelegram.send(
+      "📅 Пересечений на " + parsed.date + " " + parsed.time.formatted + "–" + AIHubCalendar.fmt(end) + " не найдено.\n" +
+      (parsed.recurring ? "Уточни: только ближайший раз или все будущие повторения?" : "Подтвердить создание?"),
+      parsed.recurring ? AIHubKeyboard.conflictChoices(draft.id) : AIHubKeyboard.draftConfirm(draft.id)
+    );
+  },
+
+  handleActiveDialogReply(text, userId, st) {
+    const norm = AIHubSmartIntent.normalize(text);
+    const draft = AIHubConversationState.getDraft(userId, st.draftId);
+    if (!draft) {
+      AIHubConversationState.clear(userId);
+      return false;
+    }
+
+    if (/^(отмена|отмени|не нужно|нет)$/.test(norm)) {
+      AIHubConversationState.clear(userId);
+      AIHubTelegram.send("❌ Действие отменено. Изменения не внесены.");
+      return true;
+    }
+
+    if (st.state === "WAITING_FOR_DATE") {
+      const pd = AIHubCalendarNaturalParser.parseDate(text, new Date());
+      if (!pd.date) {
+        AIHubTelegram.send("Не распознал дату. Пример: «завтра» или «25.12.2026».");
+        return true;
+      }
+      draft.date = pd.date;
+      AIHubConversationState.saveDraft(userId, draft);
+      this.promptDraftStep(userId, draft);
+      return true;
+    }
+
+    if (st.state === "WAITING_FOR_TIME") {
+      if (/весь день/.test(norm)) {
+        draft.allDay = true;
+        draft.time = null;
+        AIHubConversationState.saveDraft(userId, draft);
+        this.promptDraftStep(userId, draft);
+        return true;
+      }
+      const pt = AIHubCalendarNaturalParser.parseTime(text);
+      if (!pt) {
+        AIHubTelegram.send("Укажи время в формате ЧЧ:ММ (например, 17:00) или выбери кнопку выше.");
+        return true;
+      }
+      draft.time = pt.formatted;
+      AIHubConversationState.saveDraft(userId, draft);
+      this.promptDraftStep(userId, draft);
+      return true;
+    }
+
+    if (st.state === "WAITING_FOR_DURATION") {
+      const dur = AIHubCalendarNaturalParser.parseDuration(text);
+      if (!dur) {
+        AIHubTelegram.send("Укажи длительность, например: «на 30 минут» или «на час».");
+        return true;
+      }
+      draft.durationMinutes = dur;
+      AIHubConversationState.saveDraft(userId, draft);
+      this.promptDraftStep(userId, draft);
+      return true;
+    }
+
+    if (st.state === "WAITING_FOR_CALENDAR") {
+      const cals = AIHubCalendar.writableCalendarsMetadata();
+      const target = cals.find(c =>
+        (norm.indexOf("основн") >= 0 || norm.indexOf("личн") >= 0) ? c.primary :
+        AIHubSmartIntent.normalize(c.displayName).indexOf(norm) >= 0
+      );
+      if (!target) {
+        AIHubTelegram.send("Не нашёл такой календарь. Выбери кнопку из списка.", AIHubKeyboard.calendarPicker(draft.id, cals));
+        return true;
+      }
+      draft.calendarId = target.id;
+      draft.calendarName = target.displayName;
+      draft.requiresCalendarSelection = false;
+      AIHubConversationState.saveDraft(userId, draft);
+      this.promptDraftStep(userId, draft);
+      return true;
+    }
+
+    if (st.state === "WAITING_FOR_RECURRENCE_SCOPE" || st.state === "WAITING_FOR_CONFLICT_RESOLUTION") {
+      if (/все понедельник|все будущ/.test(norm)) {
+        draft.scope = "series";
+        AIHubConversationState.saveDraft(userId, draft);
+        AIHubTelegram.send("🔁 Выбрана вся серия. Для изменения серии требуется отдельное подтверждение в календаре (Calendar API v3). Изменения пока не внесены.");
+        AIHubConversationState.clear(userId);
+        return true;
+      }
+      if (/только этот|только ближайш/.test(norm)) {
+        draft.scope = "single";
+        AIHubConversationState.saveDraft(userId, draft);
+        AIHubTelegram.send("📅 Выбран только ближайший экземпляр. Для продолжения выберите действие на кнопках.", AIHubKeyboard.draftConfirm(draft.id));
+        return true;
+      }
+      return false;
+    }
+
+    if (st.state === "WAITING_FOR_PLAN_CONFIRMATION" && /^(да|подтверждаю|примени|применяй|сохрани)$/.test(norm)) {
+      this.finalizeDraftToPendingPlan(userId, draft);
+      return true;
+    }
+
+    return false;
+  },
+
+  finalizeDraftToPendingPlan(userId, draft) {
+    AIHubConversationState.clear(userId);
+    const plan = AIHubCalendarPlanner.buildPendingPlan([{
+      action: "create",
+      calendar: draft.calendarId || draft.calendarName || "primary",
+      title: draft.title,
+      targetDate: draft.date,
+      startTime: draft.allDay ? "" : draft.time,
+      durationMinutes: draft.durationMinutes || 60,
+      allDay: Boolean(draft.allDay),
+      keepDuration: true
+    }]);
+    if (!plan.ok) {
+      AIHubTelegram.send(plan.error);
+      return;
+    }
+    AIHubConfig.set("LAST_CAL_ACTION", "plan_created");
+    AIHubTelegram.send(plan.previewText, AIHubKeyboard.confirmPlan(plan.pending.id, plan.pending.needsExtraWarning));
   },
 
   handleCallback(data) {
     const parts = String(data || "").split(":");
     const kind = parts[0];
+
+    if (kind === "mdl") {
+      if (parts[1] === "cancel") {
+        AIHubTelegram.send("❌ Выбор модели отменён.");
+        return;
+      }
+      if (parts[1] === "list") {
+        AIHubTelegram.send(AIHubArena.formatModelsList(), AIHubKeyboard.arenaModelsPicker(AIHubArena.getCachedModels() || ["arena-auto"]));
+        return;
+      }
+      if (parts[1] === "set" && parts[2]) {
+        const res = AIHubArena.selectModel("code", parts.slice(2).join(":"));
+        AIHubArena.selectModel("study", parts.slice(2).join(":"));
+        AIHubArena.selectModel("chat", parts.slice(2).join(":"));
+        AIHubTelegram.send(res.ok ? ("✅ Выбрана модель Arena: " + res.model + "\nПроверьте наличие тарифа в /pricing.") : res.error);
+        return;
+      }
+      return;
+    }
+
+    if (kind === "draft") {
+      const owner = AIHubConfig.get("OWNER_ID", "");
+      const draftId = parts[1];
+      const sub = parts[2];
+      const val = parts[3];
+      const draft = owner ? AIHubConversationState.getDraft(owner, draftId) : null;
+      if (!draft) {
+        AIHubTelegram.send("⌛ Черновик истёк или уже обработан.");
+        return;
+      }
+      if (sub === "cancel") {
+        AIHubConversationState.clear(owner);
+        AIHubTelegram.send("❌ Создание события отменено.");
+        return;
+      }
+      if (sub === "time") {
+        if (val === "allday") { draft.allDay = true; draft.time = null; }
+        else if (val === "free") {
+          AIHubTelegram.send(AIHubCalendar.formatFreeSlots(draft.date));
+          return;
+        } else {
+          draft.allDay = false;
+          draft.time = val.slice(0, 2) + ":" + val.slice(2, 4);
+        }
+        AIHubConversationState.saveDraft(owner, draft);
+        this.promptDraftStep(owner, draft);
+        return;
+      }
+      if (sub === "dur") {
+        draft.durationMinutes = Number(val) || 60;
+        AIHubConversationState.saveDraft(owner, draft);
+        this.promptDraftStep(owner, draft);
+        return;
+      }
+      if (sub === "cal") {
+        const cals = AIHubCalendar.writableCalendarsMetadata();
+        const chosen = cals[Number(val)];
+        if (!chosen) { AIHubTelegram.send("Некорректный выбор календаря."); return; }
+        draft.calendarId = chosen.id;
+        draft.calendarName = chosen.displayName;
+        draft.requiresCalendarSelection = false;
+        AIHubConversationState.saveDraft(owner, draft);
+        this.promptDraftStep(owner, draft);
+        return;
+      }
+      if (sub === "scope") {
+        draft.scope = val === "series" ? "series" : "single";
+        AIHubConversationState.saveDraft(owner, draft);
+        AIHubTelegram.send(val === "series"
+          ? "🔁 Область: все будущие повторения. Для изменения всей серии требуется отдельное подтверждение и Calendar API v3."
+          : "📅 Область: только ближайший экземпляр.");
+        return;
+      }
+      if (sub === "conflict") {
+        if (val === "alt") {
+          AIHubTelegram.send(AIHubCalendar.formatFreeSlots(draft.date));
+          return;
+        }
+        if (val === "allow") {
+          AIHubConversationState.save(owner, "WAITING_FOR_PLAN_CONFIRMATION", draft.id);
+          AIHubTelegram.send("⚠️ Пересечение разрешено вами. Подтвердить создание?", AIHubKeyboard.draftConfirm(draft.id));
+          return;
+        }
+      }
+      if (sub === "confirm") {
+        this.finalizeDraftToPendingPlan(owner, draft);
+        return;
+      }
+      return;
+    }
 
     if (kind === "ma_ok" || kind === "ma_no") {
       const consumed = AIHubMiniApp.consumePendingTask(parts[1]);
@@ -7736,6 +9449,36 @@ const AIHubMain = {
 
   handleCalendarText(text) {
     const s = AIHubSecurity.normalize(text);
+    const owner = AIHubConfig.get("OWNER_ID", "");
+
+    // 0. Проверяем намерение СТРОГО ДО просмотра расписания!
+    if (typeof AIHubSmartIntent !== "undefined") {
+      const si = AIHubSmartIntent.detect(text);
+      if (si.intent === "APPLY_PLAN") {
+        AIHubTelegram.send(this.formatPendingStatus());
+        return;
+      }
+      if (si.intent === "DUPLICATES") {
+        AIHubTelegram.send(AIHubCalendar.formatDuplicates());
+        return;
+      }
+      if (si.intent === "CREATE_EVENT" && owner) {
+        this.startCreateEventDraft(text, owner);
+        return;
+      }
+      if (si.intent === "REBUILD_SCHEDULE" && owner) {
+        this.handleRebuildSchedule(text, owner);
+        return;
+      }
+      if (si.intent === "CLARIFY") {
+        AIHubTelegram.send(
+          "⚠️ В запросе есть ограничения/отрицания или несколько действий.\n" +
+          "Тренировка и подготовка ко сну защищены.\n" +
+          "Уточни, какое одно действие нужно выполнить первым. Изменения не внесены.\n⚡ Использовано 0 токенов."
+        );
+        return;
+      }
+    }
 
     // 1. Точная локальная команда переноса по номеру (0 токенов!)
     const moveMatch = s.match(
@@ -7851,6 +9594,15 @@ const AIHubMain = {
     AIHubTelegram.typing();
     const res = AIHubAgents.ask(category, text, opts);
     if (!res.ok) {
+      if (res.code === "FINANCE_UNKNOWN_PRICE") {
+        AIHubTelegram.send(
+          "💳 Для выбранной модели отсутствует тариф.\n" +
+          "Выберите доступную модель с проверенной стоимостью или настройте тариф.\n\n" +
+          (res.error || ""),
+          AIHubKeyboard.arenaUnknownPrice()
+        );
+        return;
+      }
       AIHubTelegram.send(res.error);
       return;
     }
@@ -7918,6 +9670,8 @@ const AIHubMain = {
         "/check_giga · /check_arena · /diagnostics · /speed\n" +
         "/app · /app_status · /app_help — Telegram Mini App\n" +
         "/today · /tomorrow · /week · /homework · /conflicts — расписание\n" +
+        "/duplicates · /calendar_audit · /pending · /plan · /confirm · /undo\n" +
+        "/models · /current_model · /arena_auto · /model_status\n" +
         "/next · /free · /load — анализ дня и недели\n" +
         "/move завтра 3 19:00 — безопасный перенос\n" +
         "/giga · /arena — переключение провайдера\n" +
@@ -8016,18 +9770,78 @@ const AIHubMain = {
       AIHubTelegram.send(AIHubCalendar.formatConflicts());
       return;
     }
+    if (text === "/duplicates") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCalendar.formatDuplicates());
+      return;
+    }
+    if (text === "/calendar_audit") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubCalendar.formatAudit());
+      return;
+    }
+    if (text === "/pending" || text === "/plan") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(this.formatPendingStatus());
+      return;
+    }
+    if (text === "/confirm") {
+      AIHubStats.incLocal();
+      const pending = AIHubConfig.getJson(AIHubCalendarPlanner.PENDING_KEY, null);
+      if (!pending || Date.now() > pending.expires) {
+        AIHubTelegram.send(this.formatPendingStatus());
+      } else {
+        AIHubTelegram.send(
+          AIHubCalendarPlanner.formatPreview(pending),
+          AIHubKeyboard.confirmPlan(pending.id, pending.needsExtraWarning)
+        );
+      }
+      return;
+    }
+    if (text === "/undo") {
+      AIHubStats.incLocal();
+      const lastUndo = AIHubConfig.getJson(AIHubCalendarPlanner.UNDO_KEY, null);
+      if (!lastUndo) {
+        AIHubTelegram.send("ℹ️ Нет недавнего переноса для отката.");
+      } else {
+        const res = AIHubCalendarPlanner.undoLast(lastUndo.id);
+        AIHubTelegram.send(res.ok ? res.message : res.error);
+      }
+      return;
+    }
+    if (text === "/models") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubArena.formatModelsList(), AIHubKeyboard.arenaModelsPicker(AIHubArena.getCachedModels() || ["arena-auto"]));
+      return;
+    }
+    if (text === "/current_model" || text === "/model_status") {
+      AIHubStats.incLocal();
+      AIHubTelegram.send(AIHubArena.formatModelStatus());
+      return;
+    }
+    if (text === "/arena_auto") {
+      AIHubStats.incLocal();
+      AIHubArena.selectModel("code", "arena-auto");
+      AIHubArena.selectModel("study", "arena-auto");
+      AIHubArena.selectModel("chat", "arena-auto");
+      AIHubTelegram.send("✅ Установлена модель Arena: arena-auto (в ответах сервер возвращает arena-router).\nПроверьте тарифы: /pricing");
+      return;
+    }
     if (text === "/today" || text === "📆 Сегодня") {
       AIHubStats.incLocal();
+      AIHubConfig.set("LAST_CAL_ACTION", "view_schedule");
       AIHubTelegram.send(AIHubCalendar.formatDaySchedule(0), AIHubKeyboard.calendarQuick());
       return;
     }
     if (text === "/tomorrow" || text === "🌅 Завтра") {
       AIHubStats.incLocal();
+      AIHubConfig.set("LAST_CAL_ACTION", "view_schedule");
       AIHubTelegram.send(AIHubCalendar.formatDaySchedule(1), AIHubKeyboard.calendarQuick());
       return;
     }
     if (text === "/week" || text === "🗓 Неделя") {
       AIHubStats.incLocal();
+      AIHubConfig.set("LAST_CAL_ACTION", "view_schedule");
       AIHubTelegram.send(AIHubCalendar.formatWeekSchedule(), AIHubKeyboard.calendarQuick());
       return;
     }
@@ -8062,6 +9876,10 @@ const AIHubMain = {
     if (text === "/cancel" || text === "❌ Отмена") {
       AIHubConfig.del(AIHubCalendarPlanner.PENDING_KEY);
       AIHubConfig.del(AIHubCalendarPlanner.CHOICE_KEY);
+      const ownerId = AIHubConfig.get("OWNER_ID", "");
+      if (ownerId && typeof AIHubConversationState !== "undefined") {
+        AIHubConversationState.clear(ownerId);
+      }
       AIHubTelegram.send("✅ Ожидающее действие отменено.");
       return;
     }
@@ -8111,7 +9929,89 @@ const AIHubMain = {
       return;
     }
 
-    // Обычное сообщение -> маршрутизатор
+    // 5. Незавершённый многошаговый диалог (короткие ответы: «17:00», «на час», «в основной», «да», «нет»)
+    const ownerIdForDialog = String(message.from && message.from.id || "");
+    if (ownerIdForDialog && typeof AIHubConversationState !== "undefined") {
+      const activeState = AIHubConversationState.get(ownerIdForDialog);
+      if (activeState && this.handleActiveDialogReply(text, ownerIdForDialog, activeState)) {
+        AIHubStats.incLocal();
+        return;
+      }
+    }
+
+    // 6–12. Единый SmartIntent (0 токенов LLM: план -> календарь -> приветствия)
+    if (typeof AIHubSmartIntent !== "undefined") {
+      const si = AIHubSmartIntent.detect(text);
+      if (si.intent === "CANCEL_PLAN") {
+        AIHubStats.incLocal();
+        AIHubConfig.del(AIHubCalendarPlanner.PENDING_KEY);
+        AIHubConfig.del(AIHubCalendarPlanner.CHOICE_KEY);
+        if (ownerIdForDialog) AIHubConversationState.clear(ownerIdForDialog);
+        AIHubTelegram.send("❌ Подготовленные изменения отменены. ⚡ Использовано 0 токенов.");
+        return;
+      }
+      if (si.intent === "APPLY_PLAN" || si.intent === "CONFIRMATION") {
+        const pending = AIHubConfig.getJson(AIHubCalendarPlanner.PENDING_KEY, null);
+        if (pending && Date.now() <= pending.expires) {
+          AIHubStats.incLocal();
+          AIHubTelegram.send(
+            AIHubCalendarPlanner.formatPreview(pending),
+            AIHubKeyboard.confirmPlan(pending.id, pending.needsExtraWarning)
+          );
+          return;
+        }
+        if (si.intent === "APPLY_PLAN") {
+          AIHubStats.incLocal();
+          AIHubTelegram.send(this.formatPendingStatus() + "\n⚡ Использовано 0 токенов.");
+          return;
+        }
+      }
+      if (si.intent === "DUPLICATES") {
+        AIHubStats.incLocal();
+        AIHubTelegram.send(AIHubCalendar.formatDuplicates());
+        return;
+      }
+      if (si.intent === "CREATE_EVENT") {
+        AIHubStats.incLocal();
+        this.startCreateEventDraft(text, ownerIdForDialog);
+        return;
+      }
+      if (si.intent === "REBUILD_SCHEDULE") {
+        AIHubStats.incLocal();
+        this.handleRebuildSchedule(text, ownerIdForDialog);
+        return;
+      }
+      if (si.intent === "CLARIFY") {
+        AIHubStats.incLocal();
+        AIHubTelegram.send(
+          "⚠️ В запросе есть ограничения/отрицания или несколько действий.\n" +
+          "Тренировка и подготовка ко сну защищены.\n" +
+          "Уточни, какое одно действие нужно выполнить первым. Изменения не внесены.\n⚡ Использовано 0 токенов."
+        );
+        return;
+      }
+      if (si.intent === "MOVE_EVENT" || si.intent === "DELETE_EVENT" || si.intent === "UPDATE_EVENT") {
+        AIHubStats.incLocal();
+        this.handleCalendarText(text);
+        return;
+      }
+      if (si.intent === "VIEW_SCHEDULE" || si.intent === "FREE_TIME") {
+        AIHubStats.incLocal();
+        AIHubConfig.set("LAST_CAL_ACTION", "view_schedule");
+        this.handleCalendarText(text);
+        return;
+      }
+      if (si.intent === "GREETING" && typeof AIHubLocalConversation !== "undefined") {
+        const conv = AIHubLocalConversation.handle(text);
+        if (conv && conv.handled) {
+          AIHubStats.incLocal();
+          AIHubTelegram.send(conv.text);
+          return;
+        }
+      }
+    }
+
+    // 13. Обычное сообщение -> маршрутизатор (LLM только когда действительно нужно)
     const routed = AIHubRouter.route(message);
     if (routed.category === "unknown") {
       const tok = AIHubRouter.savePendingPrompt(text);
@@ -8175,6 +10075,11 @@ var AIHubMiniApp = (function () {
     free: '/free',
     homework: '/homework',
     conflicts: '/conflicts',
+    duplicates: '/duplicates',
+    calendar_audit: '/calendar_audit',
+    pending: '/pending',
+    models: '/models',
+    model_status: '/model_status',
     help: '/help'
   });
 
@@ -8362,6 +10267,42 @@ var AIHubMiniApp = (function () {
       };
     }
 
+    if (data.type === 'create_event') {
+      var title = typeof data.title === 'string' ? data.title.trim() : '';
+      if (title.length < 1 || title.length > 160 || /\u0000/.test(title)) {
+        throw new Error('MINI_APP_TEXT_INVALID');
+      }
+      var dateStr = typeof data.date === 'string' ? data.date.trim() : '';
+      if (dateStr && !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        throw new Error('MINI_APP_DATE_INVALID');
+      }
+      var timeStr = typeof data.time === 'string' ? data.time.trim() : '';
+      if (timeStr && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(timeStr)) {
+        throw new Error('MINI_APP_TIME_INVALID');
+      }
+      var durNum = data.durationMinutes !== undefined && data.durationMinutes !== null && String(data.durationMinutes) !== ''
+        ? Number(data.durationMinutes)
+        : null;
+      if (durNum !== null && (!Number.isFinite(durNum) || durNum < 5 || durNum > 720)) {
+        throw new Error('MINI_APP_DURATION_INVALID');
+      }
+      var calCat = typeof data.calendarCategory === 'string' ? data.calendarCategory.trim().slice(0, 40) : '';
+      // Никогда не доверяем calendarId от клиента — сервер определяет календарь сам!
+      return {
+        type: 'create_event',
+        source: 'miniapp',
+        title: title,
+        date: dateStr || null,
+        time: timeStr || null,
+        durationMinutes: durNum,
+        allDay: Boolean(data.allDay),
+        recurring: Boolean(data.recurring),
+        calendarCategory: calCat,
+        requiresAI: false,
+        requiresConfirmation: true
+      };
+    }
+
     throw new Error('MINI_APP_TYPE_REJECTED');
   }
 
@@ -8487,6 +10428,14 @@ var AIHubMiniApp = (function () {
       handlers.localCommand(request);
       return true;
     }
+    if (request.type === 'create_event') {
+      if (typeof handlers.createEvent === 'function') {
+        handlers.createEvent(request);
+      } else {
+        handlers.reply('⚠️ Создание события временно недоступно.');
+      }
+      return true;
+    }
     if (request.type === 'prompt') {
       handlers.preparePrompt(request);
       return true;
@@ -8542,3 +10491,95 @@ var AIHubMiniApp = (function () {
     formatHelp: formatHelp
   };
 })();
+
+// ====================================================================
+// МОДУЛЬ: src/SmartIntentTests.gs
+// ====================================================================
+
+/**
+ * AI Hub v2.1.0 — ручная диагностика Smart Intent & Calendar Engine.
+ * Запускается прямо из редактора Apps Script без вызова LLM и без изменения календаря.
+ */
+
+function testSmartCalendarEngine() {
+  var engine = AIHubSmartIntent;
+  var parser = AIHubCalendarNaturalParser;
+  var selector = AIHubSmartCalendarSelector;
+  var cleanup = AIHubCalendarCleanup;
+  var tests = [];
+
+  function check(name, actual, expected) {
+    tests.push({ name: name, success: actual === expected, actual: actual, expected: expected });
+  }
+
+  check('Создание задачи вместо просмотра (с "в календарь")',
+    engine.detect('добавь на завтра задачу положить 25 тысяч на карту в календарь').intent, 'CREATE_EVENT');
+  check('Создание задачи без слова "календарь"',
+    engine.detect('добавь на завтра задачу положить 25 тысяч на карту').intent, 'CREATE_EVENT');
+  check('Просмотр расписания',
+    engine.detect('покажи расписание на завтра').intent, 'VIEW_SCHEDULE');
+  check('Перестройка расписания (сложный запрос)',
+    engine.detect('на уроках клуба которые стоят на понедельник по биологии я буду присутсвовать лично все время по 2 часа в 17:00 переделай расписание под это').intent, 'REBUILD_SCHEDULE');
+  check('Применение изменений (с опечаткой "колендарь")',
+    engine.detect('в гугл колендаре примени изменения').intent, 'APPLY_PLAN');
+  check('Перенос события',
+    engine.detect('перенеси домашку по химии на завтра').intent, 'MOVE_EVENT');
+  check('Удаление события',
+    engine.detect('удали завтрашнюю домашку по биологии').intent, 'DELETE_EVENT');
+  check('Отрицание защищает тренировку',
+    engine.detect('не удаляй тренировку').intent, 'CLARIFY');
+  check('Смешанный запрос с отрицанием',
+    engine.detect('перенеси биологию но не трогай сон').intent, 'CLARIFY');
+  check('Простое приветствие — локально',
+    engine.detect('привет').intent, 'GREETING');
+  check('Привет + просьба — НЕ перехватывается приветствием',
+    engine.detect('привет помоги с домашкой').intent, 'UNKNOWN');
+
+  var sampleDate = new Date('2026-12-20T13:00:00+07:00');
+  var task = parser.parse('добавь на завтра задачу положить 25 тысяч на карту в календарь', sampleDate);
+  check('Дата задачи', task.date, '2026-12-21');
+  check('Название задачи', task.title, 'Положить 25 тысяч на карту');
+  check('Время не назначено случайно', task.time, null);
+  check('Переход года (31.12 -> 01.01)', parser.addDays('2026-12-31', 1), '2027-01-01');
+
+  check('Личная задача → primary (не Биология!)',
+    selector.detect('Положить 25 тысяч на карту').calendar, 'primary');
+  check('Задача по биологии → Биология',
+    selector.detect('Биология — домашка').calendar, 'Биология');
+  check('Задача по химии → Химия',
+    selector.detect('Решить задание по химии').calendar, 'Химия');
+  check('Продолжительность 2 часа = 120 минут',
+    parser.parseDuration('занятие по 2 часа в 17:00'), 120);
+  check('Время 17:00',
+    parser.parseTime('по биологии в 17:00').formatted, '17:00');
+
+  var sampleEvents = [
+    { id: '1', title: 'Учёба', start: '2026-12-21T09:00:00+07:00', end: '2026-12-21T15:00:00+07:00', calendarId: 'a' },
+    { id: '2', title: 'Учёба', start: '2026-12-21T09:00:00+07:00', end: '2026-12-21T15:00:00+07:00', calendarId: 'b' },
+    { id: '3', title: 'Тренировка', start: '2026-12-21T15:00:00+07:00', end: '2026-12-21T19:00:00+07:00', protected: true }
+  ];
+  check('Скрытие строгого дубликата (3 -> 2)', cleanup.groupForDisplay(sampleEvents).length, 2);
+
+  var diffSameTime = [
+    { id: '4', title: 'Биология — веб', start: '2026-12-21T19:00:00+07:00', end: '2026-12-21T20:30:00+07:00', calendarId: 'a' },
+    { id: '5', title: 'Домашка — химия', start: '2026-12-21T19:00:00+07:00', end: '2026-12-21T20:30:00+07:00', calendarId: 'b' }
+  ];
+  check('Разные события в одно время НЕ сливаются', cleanup.groupForDisplay(diffSameTime).length, 2);
+
+  var conflicts = cleanup.checkCandidate({
+    title: 'Биология',
+    start: '2026-12-21T17:00:00+07:00',
+    end: '2026-12-21T19:00:00+07:00'
+  }, sampleEvents);
+  check('Обнаружение конфликта с тренировкой', conflicts.length, 1);
+  check('Пересечение = 120 минут', conflicts[0] && conflicts[0].minutes, 120);
+  check('Защищённое событие отмечено', conflicts[0] && conflicts[0].protected, true);
+
+  var passed = tests.filter(function (t) { return t.success; }).length;
+  var report = ['🧪 AI HUB v2.1.0 — SMART ENGINE', '', 'Пройдено: ' + passed + '/' + tests.length, ''];
+  tests.forEach(function (t) {
+    report.push((t.success ? '✅ ' : '❌ ') + t.name + (t.success ? '' : (' (ожидалось ' + t.expected + ', получено ' + t.actual + ')')));
+  });
+  console.log(report.join('\n'));
+  return report.join('\n');
+}

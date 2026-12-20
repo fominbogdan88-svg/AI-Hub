@@ -101,8 +101,38 @@
     <h1>Расписание</h1>
     <p class="muted">Google Calendar · Asia/Krasnoyarsk (0 токенов)</p>
     <div class="card card-pad" id="calendar-live" style="display:none"></div>
+    <h2>Добавить событие (черновик)</h2>
+    <form class="card card-pad form-stack" id="event-create-form">
+      <input id="ev-title" type="text" maxlength="160" placeholder="Название задачи (напр. Положить деньги на карту)">
+      <div class="form-row">
+        <input id="ev-date" type="date" aria-label="Дата">
+        <input id="ev-time" type="time" aria-label="Время">
+      </div>
+      <div class="form-row">
+        <select id="ev-dur" aria-label="Длительность">
+          <option value="">Длительность (уточнить)</option>
+          <option value="15">15 минут</option>
+          <option value="30">30 минут</option>
+          <option value="60">1 час</option>
+          <option value="120">2 часа</option>
+        </select>
+        <select id="ev-cal" aria-label="Категория календаря">
+          <option value="">Автоопределение</option>
+          <option value="личный">Личный</option>
+          <option value="биология">Биология</option>
+          <option value="химия">Химия</option>
+          <option value="русский">Русский</option>
+          <option value="учёба">Учёба</option>
+        </select>
+      </div>
+      <div class="form-checks">
+        <label><input id="ev-allday" type="checkbox"> Весь день</label>
+        <label><input id="ev-rec" type="checkbox"> Повторяется</label>
+      </div>
+      <button class="primary" type="submit">Подготовить в боте →</button>
+    </form>
     <div class="card" id="calendar-actions"></div>
-    <div class="notice">Изменение событий выполняется только после повторной проверки и подтверждения в Telegram. Тренировки и подготовка ко сну защищены.</div>
+    <div class="notice">Календарь выбирается и перепроверяется на сервере. Изменение событий выполняется только после подтверждения в Telegram. Тренировки и подготовка ко сну защищены.</div>
   </section>
 
   <!-- 3. НЕЙРОСЕТИ -->
@@ -208,7 +238,7 @@
     </div>
     <div class="card" id="settings-actions"></div>
     <div class="notice">API-ключи, ID владельца и данные таблицы никогда не хранятся в Mini App.</div>
-    <div class="footer">AI Hub Mini App · v2.0.0</div>
+    <div class="footer">AI Hub Mini App · v2.1.0</div>
   </section>
 
   <div class="notice" id="mode-notice"></div>
