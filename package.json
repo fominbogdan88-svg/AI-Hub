@@ -6,8 +6,10 @@
   "type": "commonjs",
   "scripts": {
     "build": "node scripts/build.js",
+    "build:network-test": "python3 scripts/build_network_test.py",
     "check": "node scripts/build.js --check",
-    "test": "node scripts/build.js && node --test tests/*.test.js"
+    "test": "node scripts/build.js && node --test tests/*.test.js",
+    "test:network": "cd cloud/diagnostics && python3 -m unittest discover -s tests -v"
   },
   "engines": {
     "node": ">=18.0.0"

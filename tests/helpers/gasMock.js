@@ -284,6 +284,9 @@ function createGasContext(options) {
           lockHeld = true;
           return true;
         },
+        waitLock: () => {
+          lockHeld = true;
+        },
         releaseLock: () => { lockHeld = false; }
       })
     },
@@ -391,7 +394,7 @@ function createGasContext(options) {
     'HubFinancePricing, HubFinanceLedger, AIHubGigaChat, AIHubArena, HubFinanceLocalEngine, ' +
     'AIHubCalendar, AIHubCalendarPlanner, AIHubRouter, AIHubAgents, AIHubTasks, AIHubDashboard, ' +
     'AIHubInstaller, AIHubMain, AIHubMiniApp, AIHubSmartIntent, AIHubCalendarNaturalParser, AIHubSmartCalendarSelector, ' +
-    'AIHubCalendarCleanup, AIHubLocalConversation, AIHubConversationState, testSmartCalendarEngine, ' +
+    'AIHubCalendarCleanup, AIHubLocalConversation, AIHubConversationState, AIHubGigaPackages, AIHubGigaModelRouter, testSmartCalendarEngine, ' +
     'dash_saveMiniAppSettings, dash_disableMiniApp, dash_syncArenaWallet, ' +
     'diagnoseGigaChat, diagnoseArena, diagnoseAllProviders, ' +
     'initializeFinanceEngine, openFinanceDashboard, openFinanceDiagnostics })',

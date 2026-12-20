@@ -31,6 +31,8 @@ const MODULE_ORDER = [
   'FinancePricing.gs',
   'FinanceLedger.gs',
   'GigaChat.gs',
+  'GigaChatPackages.gs',
+  'GigaModelRouter.gs',
   'Arena.gs',
   'FinanceLocalEngine.gs',
   'SmartIntent.gs',

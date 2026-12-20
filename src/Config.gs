@@ -48,6 +48,24 @@ const AIHUB_APP = {
     LEGACY_SHUTDOWN_DATE: "2026-12-25"
   },
 
+  // Подготовка v2.2.0 Cloud Bridge (все флаги безопасны и выключены по умолчанию!)
+  CLOUD_BRIDGE_DEFAULTS: {
+    GIGA_TRANSPORT: "direct",
+    GIGA_ROUTING_MODE: "auto",
+    GIGA_RELAY_ENABLED: "false",
+    GIGA_RELAY_URL: "",
+    GIGA_RELAY_SECRET: "",
+    GIGA_MAX_CONCURRENT_REQUESTS: "1",
+    GIGA_PACKAGES_ENABLED: "false",
+    GIGA_FREEMIUM_PROFILE_ENABLED: "false",
+    GIGA_AUTOMATIC_ARENA_FALLBACK: "false",
+    GIGA_MODEL_DISCOVERY_ENABLED: "true",
+    GIGA_BALANCE_CACHE_SECONDS: "300",
+    GIGA_TLS_ERROR_CACHE_SECONDS: "600",
+    TELEGRAM_TRANSPORT: "polling",
+    CLOUD_DIAGNOSTICS_ENABLED: "false"
+  },
+
   ARENA: {
     DEFAULT_URL: "https://api.arena.ai/v1/chat/completions",
     DEFAULT_BASE_URL: "https://api.arena.ai/v1",

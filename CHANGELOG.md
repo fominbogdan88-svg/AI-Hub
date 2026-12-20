@@ -1,5 +1,13 @@
 # Журнал изменений (CHANGELOG)
 
+## [2.2.0-rc1] — 2026-12-20 — Cloud Bridge Diagnostics & GigaChat Packages Foundation
+*Промежуточный релиз — живая v2.1.0 не изменяется до фактической проверки Yandex Cloud.*
+### Добавлено
+- **Диагностический модуль (`cloud/diagnostics/`, `dist/AI-Hub-Network-Test.zip`):** независимая проверка DNS, TCP, TLS 1.2+ (строгая валидация сертификата и hostname) и безопасного HTTP `GET` без ключей API и `Authorization` только для `api.giga.chat:443/v1/models` и `ngw.devices.sberbank.ru:9443/api/v2/oauth`. Сборщик `scripts/build_network_test.py` (`npm run build:network-test`, `npm run test:network`, 15/15 Python-тестов).
+- **Модуль пакетов GigaChat (`src/GigaChatPackages.gs`):** раздельные остатки Lite/Pro/Max/Ultra (по умолчанию `null`/unknown, без хардкода), проверка срока `expiresOn`, атомарное резервирование с `requestId`-идемпотентностью и лимитом `concurrency = 1`, запрет тихого сброса расходов без сверки, интеграция с `HubFinanceLedger` (выключена по умолчанию: `GIGA_PACKAGES_ENABLED = false`).
+- **Локальный роутер пакетов (`src/GigaModelRouter.gs`):** работает строго после Smart Intent Engine, возвращает только `packageId` (`lite`/`pro`/`max`/`ultra`), сопоставляет реальный API model ID исключительно из `/v1/models`, `automaticArenaFallback = false`.
+- **Документация и тесты:** `docs/CLOUD_DIAGNOSTICS.md`, `tests/gigachat_packages.test.js` (всего 50/50 JS-тестов, 15/15 Python diagnostics-тестов, 6/6 Python Mini App backend-тестов).
+
 ## [2.1.0] — 2026-12-19 — Smart Intent & Calendar Engine
 
 ### Исправлено и добавлено
