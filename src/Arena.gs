@@ -134,6 +134,74 @@ const AIHubArena = {
     }
   },
 
+  formatModelStatus() {
+    const mode = AIHubConfig.mode();
+    const provider = AIHubConfig.provider();
+    const codeM = this.modelFor("code") || "не задана";
+    const studyM = this.modelFor("study") || "не задана";
+    const chatM = this.modelFor("chat") || "не задана";
+    return [
+      "🤖 Статус моделей Arena API",
+      "",
+      "• Режим маршрутизации AI Hub: " + mode,
+      "• Активный провайдер: " + AIHubConfig.providerLabel(provider),
+      "• Arena Auto ID: arena-auto (в ответе сервер возвращает arena-router)",
+      "• Модель для кода: " + codeM,
+      "• Модель для учёбы: " + studyM,
+      "• Модель для чата: " + chatM,
+      "",
+      "ℹ️ Режим auto приложения, провайдер arena, модель arena-auto и конкретная модель — это разные уровни.",
+      "Команды: /models · /current_model · /arena_auto · /pricing"
+    ].join("\n");
+  },
+
+  formatModelsList() {
+    const models = this.getCachedModels() || [];
+    if (!models.length) {
+      try {
+        if (AIHubConfig.hasSecret("ARENA_KEY")) {
+          const fresh = this.listModels();
+          return this._renderModels(fresh);
+        }
+      } catch (e) {
+        return "⚠️ Не удалось загрузить список моделей Arena (" + AIHubSecurity.sanitizeError(e) + ").";
+      }
+      return "ℹ️ Список моделей пуст. Задайте ARENA_KEY и выполните /check_arena (бесплатный GET /v1/models).";
+    }
+    return this._renderModels(models);
+  },
+
+  _renderModels(models) {
+    const hasAuto = models.indexOf("arena-auto") >= 0;
+    const lines = [
+      "📋 Доступные модели Arena API (" + models.length + " шт., из GET /v1/models)",
+      ""
+    ];
+    models.slice(0, 15).forEach((m, i) => {
+      const priced = typeof HubFinancePricing !== "undefined" && HubFinancePricing.getTariff("arena", m) ? " ✅ тариф" : " ⚠️ нет тарифа";
+      lines.push((i + 1) + ". " + m + priced);
+    });
+    if (models.length > 15) lines.push("… и ещё " + (models.length - 15) + " моделей.");
+    lines.push("");
+    lines.push(hasAuto ? "✅ Модель arena-auto доступна (используйте /arena_auto)." : "ℹ️ arena-auto не найдена в списке.");
+    return lines.join("\n");
+  },
+
+  selectModel(category, modelId) {
+    const clean = String(modelId || "").trim();
+    if (!clean || /\s/.test(clean) || clean.length > 100) {
+      return { ok: false, error: "Некорректный ID модели." };
+    }
+    const keyMap = {
+      code: "ARENA_CODE_MODEL",
+      study: "ARENA_STUDY_MODEL",
+      chat: "ARENA_CHAT_MODEL"
+    };
+    const key = keyMap[category] || "ARENA_CHAT_MODEL";
+    AIHubConfig.set(key, clean);
+    return { ok: true, key: key, model: clean };
+  },
+
   chat(category, messages, options) {
     const opts = options || {};
     if (!this.isEnabled()) {

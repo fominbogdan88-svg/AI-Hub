@@ -33,6 +33,12 @@ const MODULE_ORDER = [
   'GigaChat.gs',
   'Arena.gs',
   'FinanceLocalEngine.gs',
+  'SmartIntent.gs',
+  'CalendarNaturalParser.gs',
+  'SmartCalendarSelector.gs',
+  'CalendarCleanup.gs',
+  'LocalConversation.gs',
+  'ConversationState.gs',
   'Calendar.gs',
   'CalendarPlanner.gs',
   'Router.gs',
@@ -40,7 +46,9 @@ const MODULE_ORDER = [
   'Tasks.gs',
   'Dashboard.gs',
   'Installer.gs',
-  'Main.gs'
+  'Main.gs',
+  'MiniApp.gs',
+  'SmartIntentTests.gs'
 ];
 
 function readVersion() {

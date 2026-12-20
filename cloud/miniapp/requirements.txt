@@ -1,0 +1,4 @@
+# Core backend (auth, models, router, services) uses Python 3.11+ stdlib only.
+# Optional HTTP server wrapper for cloud deployment (do NOT deploy without owner approval):
+# gunicorn>=22.0
+# uvicorn>=0.30

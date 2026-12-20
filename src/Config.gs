@@ -6,7 +6,7 @@
 
 const AIHUB_APP = {
   NAME: "AI Hub",
-  VERSION: "1.5.0",
+  VERSION: "2.1.0",
   DEFAULT_TZ: "Asia/Krasnoyarsk",
   OWNER_BINDING: "deep_link",
 
@@ -300,6 +300,8 @@ const AIHubConfig = {
       financeMonthlySpendLimit: this.get("ARENA_MONTHLY_SPEND_LIMIT", ""),
       financeMaxRequestCost: this.get("ARENA_MAX_REQUEST_COST", ""),
       financeMinBalance: this.get("ARENA_MIN_BALANCE", ""),
+      miniAppEnabled: this.getBool("MINI_APP_ENABLED", false),
+      miniAppMode: this.get("MINI_APP_MODE", "keyboard"),
       selectedCalendars: (this.getJson("CALENDARS", []) || []).map(c => ({
         name: c.name
       })),

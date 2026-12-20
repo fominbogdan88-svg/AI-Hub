@@ -228,6 +228,7 @@
       <button class="tab-btn active" type="button" data-tab="overview">Обзор</button>
       <button class="tab-btn" type="button" data-tab="finance">💰 Финансы</button>
       <button class="tab-btn" type="button" data-tab="pricing">💳 Тарифы и скорость</button>
+      <button class="tab-btn" type="button" data-tab="miniapp">📱 Mini App</button>
     </div>
 
     <!-- Вкладка 1: Обзор -->
@@ -391,6 +392,57 @@
       <div class="card">
         <h3>⏱ Скорость обработки и задержка polling</h3>
         <div id="speedBox" class="sub">Загрузка...</div>
+      </div>
+    </div>
+
+    <!-- Вкладка 4: Telegram Mini App -->
+    <div class="tab-panel" id="panel-miniapp">
+      <div class="card">
+        <h3>📱 Настройки Telegram Mini App (v2.0)</h3>
+        <div class="check-row">
+          <input type="checkbox" id="maEnabled">
+          <label for="maEnabled">Включить Mini App (кнопка «🚀 Открыть AI Hub»)</label>
+        </div>
+        <div class="field">
+          <label>Режим:</label>
+          <select id="maMode">
+            <option value="keyboard">keyboard (sendData, без сервера)</option>
+            <option value="backend">backend (Live API с initData)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>HTTPS URL приложения:</label>
+          <input type="text" id="maUrl" placeholder="https://example.pages.dev" style="width: 300px;">
+        </div>
+        <div class="check-row">
+          <input type="checkbox" id="maApprove">
+          <label for="maApprove">Подтверждаю этот точный HTTPS URL как разрешённый</label>
+        </div>
+        <div class="sub" id="maStatusBox">Состояние: —</div>
+        <div class="actions">
+          <button class="btn primary" type="button" id="btnMaSave">Сохранить Mini App</button>
+          <button class="btn" type="button" id="btnMaCheck">Проверить доступность</button>
+          <button class="btn" type="button" id="btnMaSendKb">Отправить клавиатуру</button>
+          <button class="btn danger" type="button" id="btnMaDisable">Отключить и вернуть обычную</button>
+        </div>
+        <div class="notice" id="maNotice"></div>
+      </div>
+
+      <div class="card">
+        <h3>👛 Два кошелька Arena (ручная синхронизация, без хардкода)</h3>
+        <div class="field">
+          <label>Arena Auto only:</label>
+          <input type="text" id="wAutoAmt" placeholder="например 50">
+        </div>
+        <div class="field">
+          <label>All models:</label>
+          <input type="text" id="wAllAmt" placeholder="например 25">
+        </div>
+        <div class="sub" id="wSummary">Кошельки ещё не синхронизированы.</div>
+        <div class="actions">
+          <button class="btn primary" type="button" id="btnSyncWAuto">Синхронизировать Auto</button>
+          <button class="btn primary" type="button" id="btnSyncWAll">Синхронизировать All models</button>
+        </div>
       </div>
     </div>
   </div>
@@ -561,9 +613,31 @@
         });
       }
 
+      function renderMiniApp(data) {
+        if (!data) return;
+        var ma = data.miniApp || {};
+        byId("maEnabled").checked = Boolean(ma.enabled);
+        byId("maMode").value = ma.mode === "backend" ? "backend" : "keyboard";
+        byId("maUrl").value = ma.url || "";
+        byId("maApprove").checked = Boolean(ma.urlApproved);
+        byId("maStatusBox").textContent =
+          "Состояние: " + (ma.enabled ? "включено" : "отключено") +
+          " · Режим: " + (ma.mode || "keyboard") +
+          " · HTTPS валиден: " + (ma.urlValidHttps ? "да" : "нет") +
+          " · URL подтверждён: " + (ma.urlApproved ? "да" : "нет");
+
+        var ws = data.wallets || {};
+        var autoText = ws.auto ? (ws.auto.amount + " " + ws.auto.currency) : "—";
+        var allText = ws.all ? (ws.all.amount + " " + ws.all.currency) : "—";
+        var totText = ws.total !== null && ws.total !== undefined ? (ws.total + " " + ws.currency) : "—";
+        byId("wSummary").textContent =
+          "Arena Auto only: " + autoText + " · All models: " + allText + " · Сумма: " + totText;
+      }
+
       function loadAll() {
         google.script.run.withSuccessHandler(renderOverview).dash_getState();
         google.script.run.withSuccessHandler(renderFinance).dash_getFinanceState();
+        google.script.run.withSuccessHandler(renderMiniApp).dash_getMiniAppState();
       }
 
       bindToggle("tgProvider", "provider", function (c) { return c ? "giga" : "arena"; });
@@ -694,6 +768,78 @@
           byId("prCur").value.trim() || "USD",
           byId("prSrc").value.trim() || "manual"
         );
+      });
+
+      byId("btnMaSave").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.ok) {
+            renderMiniApp({ miniApp: res.miniApp, wallets: null });
+            loadAll();
+            showNotice("maNotice", "✅ Настройки Mini App сохранены.");
+          } else {
+            showNotice("maNotice", "⚠️ " + (res ? res.error : "Ошибка сохранения Mini App."));
+          }
+        }).dash_saveMiniAppSettings({
+          enabled: byId("maEnabled").checked,
+          mode: byId("maMode").value,
+          url: byId("maUrl").value.trim(),
+          approveUrl: byId("maApprove").checked
+        });
+      });
+
+      byId("btnMaCheck").addEventListener("click", function () {
+        showNotice("maNotice", "Проверяю доступность HTTPS URL...");
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.ok) {
+            showNotice("maNotice", "✅ URL доступен (HTTP " + res.status + ").");
+          } else {
+            showNotice("maNotice", "⚠️ " + (res && res.error ? res.error : ("HTTP " + (res && res.status || "?"))));
+          }
+        }).dash_checkMiniAppUrl(byId("maUrl").value.trim());
+      });
+
+      byId("btnMaSendKb").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          showNotice("maNotice", res && res.ok ? "✅ Клавиатура отправлена в Telegram." : ("⚠️ " + (res ? res.error : "Ошибка")));
+        }).dash_sendMiniAppKeyboard();
+      });
+
+      byId("btnMaDisable").addEventListener("click", function () {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.ok) {
+            renderMiniApp({ miniApp: res.miniApp, wallets: null });
+            loadAll();
+            showNotice("maNotice", "✅ Mini App отключено, обычная клавиатура восстановлена.");
+          }
+        }).dash_disableMiniApp();
+      });
+
+      byId("btnSyncWAuto").addEventListener("click", function () {
+        var amt = byId("wAutoAmt").value.trim();
+        if (!amt) { showNotice("maNotice", "Введите остаток Arena Auto only."); return; }
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.ok) {
+            byId("wAutoAmt").value = "";
+            loadAll();
+            showNotice("maNotice", "✅ Кошелёк Arena Auto синхронизирован.");
+          } else {
+            showNotice("maNotice", "⚠️ " + (res ? res.error : "Ошибка"));
+          }
+        }).dash_syncArenaWallet("auto", amt, "USD", true);
+      });
+
+      byId("btnSyncWAll").addEventListener("click", function () {
+        var amt = byId("wAllAmt").value.trim();
+        if (!amt) { showNotice("maNotice", "Введите остаток All models."); return; }
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && res.ok) {
+            byId("wAllAmt").value = "";
+            loadAll();
+            showNotice("maNotice", "✅ Кошелёк All models синхронизирован.");
+          } else {
+            showNotice("maNotice", "⚠️ " + (res ? res.error : "Ошибка"));
+          }
+        }).dash_syncArenaWallet("all", amt, "USD", true);
       });
 
       var initTab = document.body.getAttribute("data-initial-tab") || "overview";

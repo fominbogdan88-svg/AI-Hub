@@ -54,10 +54,13 @@ var HubFinanceLocalEngine = (function () {
       'цена последнего запроса', 'последний расход', 'сколько потратил на последний запрос'
     ],
     expenses: [
-      '/expenses', '/usage_today', '/usage_week', '/usage_month',
+      '/expenses',
       'расходы', 'покажи расходы', 'сколько потратил', 'сколько денег потратил',
       'сколько потрачено', 'сколько ушло денег', 'траты', 'покажи траты'
     ],
+    usageToday: ['/usage_today', 'расход за сегодня', 'сколько сегодня потратил'],
+    usageWeek: ['/usage_week', 'расход за неделю', 'сколько за неделю потратил'],
+    usageMonth: ['/usage_month', 'расход за месяц', 'сколько за месяц потратил'],
     limits: [
       '/limits',
       'лимиты', 'мои лимиты', 'какие лимиты', 'лимит токенов', 'ограничения бюджета'
@@ -196,6 +199,17 @@ var HubFinanceLocalEngine = (function () {
       lines.push('Без учёта неизвестных расходов: ' + money(data.balanceNano, data.currency));
     } else {
       lines.push('💵 Расчётный баланс: ' + money(data.balanceNano, data.currency));
+    }
+
+    var wallets = typeof HubFinanceLedger.walletsSummary === 'function' ? HubFinanceLedger.walletsSummary() : null;
+    if (wallets && (wallets.auto || wallets.all)) {
+      lines.push('');
+      lines.push('👛 Кошельки Arena (подтверждено вручную):');
+      lines.push('  • Arena Auto only: ' + (wallets.auto ? money(wallets.auto.amountNano, wallets.auto.currency) : 'не синхронизирован'));
+      lines.push('  • All models: ' + (wallets.all ? money(wallets.all.amountNano, wallets.all.currency) : 'не синхронизирован'));
+      if (wallets.totalNano !== null) {
+        lines.push('  • Суммарно: ' + money(wallets.totalNano, wallets.currency));
+      }
     }
 
     lines.push('');
@@ -358,6 +372,32 @@ var HubFinanceLocalEngine = (function () {
       }
       case 'expenses':
         return formatExpenses();
+      case 'usageToday': {
+        var td = HubFinanceLedger.summary('arena');
+        var tdCur = td.currency || HubFinanceConfig.get('ARENA_CURRENCY') || 'USD';
+        return '☀️ Расход за сегодня (Arena API)\n\nЗапросов: ' + td.today.requests +
+          '\nТокенов: ' + td.today.tokens +
+          '\nИзвестные расходы: ' + (td.today.pricedRequests ? money(td.today.knownSpentNano, tdCur) : 'Нет данных') +
+          '\nБез цены: ' + td.today.unknownCosts +
+          '\n\n🟢 GigaChat сегодня: ' + AIHubStats.usedToday('giga') + ' / ' + AIHubStats.dailyLimit('giga') + ' ток.';
+      }
+      case 'usageWeek': {
+        var wk = HubFinanceLedger.summary('arena');
+        var wkCur = wk.currency || HubFinanceConfig.get('ARENA_CURRENCY') || 'USD';
+        return '📆 Расход за неделю (Arena API)\n\nЗапросов: ' + wk.week.requests +
+          '\nТокенов: ' + wk.week.tokens +
+          '\nИзвестные расходы: ' + (wk.week.pricedRequests ? money(wk.week.knownSpentNano, wkCur) : 'Нет данных') +
+          '\nБез цены: ' + wk.week.unknownCosts;
+      }
+      case 'usageMonth': {
+        var mo = HubFinanceLedger.summary('arena');
+        var moCur = mo.currency || HubFinanceConfig.get('ARENA_CURRENCY') || 'USD';
+        return '🗓️ Расход за месяц (Arena API)\n\nЗапросов: ' + mo.month.requests +
+          '\nТокенов: ' + mo.month.tokens +
+          '\nИзвестные расходы: ' + (mo.month.pricedRequests ? money(mo.month.knownSpentNano, moCur) : 'Нет данных') +
+          '\nБез цены: ' + mo.month.unknownCosts +
+          '\n\n🟢 GigaChat месяц: ' + AIHubStats.usedMonth('giga') + ' / ' + AIHubStats.monthlyLimit('giga') + ' ток.';
+      }
       case 'limits':
         return formatLimits();
       case 'pricing':

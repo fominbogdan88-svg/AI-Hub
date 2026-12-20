@@ -1,5 +1,30 @@
 # Журнал изменений (CHANGELOG)
 
+## [2.1.0] — 2026-12-19 — Smart Intent & Calendar Engine
+
+### Исправлено и добавлено
+- **Новые модули (33 модуля в сборке):** `SmartIntent.gs`, `CalendarNaturalParser.gs`, `SmartCalendarSelector.gs`, `CalendarCleanup.gs`, `LocalConversation.gs`, `ConversationState.gs`, `SmartIntentTests.gs` (`testSmartCalendarEngine()`).
+- **Единый приоритет маршрутизации (`Main.gs`, `Router.gs`):** намерения создания, переноса, удаления, перестройки расписания, отрицания и подтверждения плана проверяются строго раньше просмотра расписания и приветствий. Слово «завтра» или «понедельник» больше не превращает задачу в просмотр дня/недели.
+- **Создание событий без LLM:** интерактивный черновик (время → длительность → календарь → предпросмотр → подтверждение), поддержка `allDay` с исключительной датой окончания (`+1 день`), запрет случайного времени `05:30–06:30`.
+- **Автовыбор календаря:** устранён fallback `calendars[0]` в `Calendar.resolveCalendar("")`; личные задачи попадают в `primary` (отображается как «Личный», email скрыт).
+- **Визуальное объединение дубликатов (`/duplicates`, `/calendar_audit`):** строгие дубликаты группируются при выводе без удаления оригиналов; разные события в одно время остаются конфликтами.
+- **Сложная перестройка и контекст диалога:** локальная проверка конфликтов (например, понедельник 17:00 Биология 2 ч против защищённой Тренировки 15:00–19:00), команды `/pending`, `/plan`, `/confirm`, `/undo`; «в гугл колендаре примени изменения» не вызывает GigaChat.
+- **Локальное общение (0 токенов):** приветствия, благодарности и проверка связи без перехвата содержательных запросов («Привет, помоги с домашкой»).
+- **Arena & GigaChat:** команды `/models`, `/current_model`, `/arena_auto`, `/model_status`, кнопки при `FINANCE_UNKNOWN_PRICE`; кеширование TLS-ошибки GigaChat на 10 минут для обычных финансовых команд; честный статус при `/giga`.
+- **Mini App v2.1:** форма создания события (черновик через `sendData()`, без доверия к клиентскому `calendarId`) и кнопки дубликатов/аудита/ожидающих действий.
+- **Документация и тесты:** `docs/SMART_INTENT.md`, `docs/CALENDAR_RULES.md`, обновлены `docs/UPDATE.md`, `CHANGELOG.md`, `README.md`, добавлены `tests/smart_intent.test.js`.
+
+## [2.0.0] — 2026-12-19 — Telegram Mini App
+
+### Добавлено
+- **Apps Script (`src/MiniApp.gs`, 26 модулей):** обработка `web_app_data` в `Main.handleUpdate` (до `message.text`, после проверки владельца и личного чата), строгий allowlist команд/ролей/предметов, лимиты 4096 байт и 1500 символов, точное совпадение HTTPS `MINI_APP_URL === MINI_APP_APPROVED_URL`, одноразовое серверное подтверждение генерации (`ma_ok`/`ma_no`), команды `/app`, `/miniapp`, `/app_status`, `/app_help`.
+- **Календарь (`src/Calendar.gs`):** нуль-токен команды `/homework` (домашние задания, тесты и контрольные на 7 дней) и `/conflicts` (пересечения между выбранными календарями на 7 дней).
+- **Финансы (`src/FinanceLedger.gs`, `src/FinanceLocalEngine.gs`):** два отдельных кошелька Arena (`Arena Auto only` и `All models`) с ручной синхронизацией (без хардкода сумм) и раздельные локальные сводки `/usage_today`, `/usage_week`, `/usage_month`.
+- **Dashboard (`src/Dashboard.gs`, `src/Dashboard.html`):** четвёртая вкладка **📱 Mini App** (включение, режим `keyboard`/`backend`, подтверждение HTTPS URL, проверка доступности, отправка клавиатуры, отключение с возвратом обычной клавиатуры) и ручная синхронизация двух кошельков Arena.
+- **Публичный интерфейс (`miniapp/`):** модульный русский UI (тёмная/светлая темы, SVG-иконки, safe-area, BackButton, HapticFeedback, адаптация 320–430px и Desktop, без секретов и хардкода балансов). Упакован в `dist/AI-Hub-MiniApp.zip` (`index.html` в корне).
+- **Live Backend (`cloud/miniapp/`):** опциональный Python-модуль (этап 2) с проверкой Telegram `initData` HMAC-SHA256, фиксированными GET/POST `/api/*`, CORS allowlist, rate limiting, идемпотентностью и одноразовым подтверждением календаря. Упакован в `dist/AI-Hub-MiniApp-Backend.zip`.
+- **Документация и тесты:** `docs/MINIAPP.md`, `docs/MINIAPP_HOSTING.md`, `docs/MINIAPP_SECURITY.md`, `docs/MINIAPP_BACKEND.md`, обновлены `docs/UPDATE.md` и `README.md`; 42/42 JS-теста и 6/6 Python-тестов.
+
 ## [1.5.0] — 2026-12-19
 
 ### Добавлено

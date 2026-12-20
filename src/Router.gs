@@ -16,7 +16,7 @@ const AIHubRouter = {
     const s = AIHubSecurity.normalize(text);
     if (!s) return { category: "unknown", confidence: 0 };
 
-    if (/^(передай|отправь|перешли)( это)? (агенту|в расписание|в календарь|в учебу|мне)/.test(s)) {
+    if (/(передай|отправь|перешли)/.test(s) && /^(передай|отправь|перешли)( это)? (агенту|в расписание|в календарь|в учебу|мне)/.test(s)) {
       return { category: "forward", confidence: 0.95 };
     }
 
@@ -26,6 +26,18 @@ const AIHubRouter = {
 
     if (/(напиши код|исправь код|найди ошибку|ошибка в коде|программирован|скрипт|python|javascript|typescript|html|css|sql|c\+\+|rust|go\b|apps script|json-парсер|алгоритм)/.test(s)) {
       return { category: "code", confidence: 0.9 };
+    }
+
+    // Единый приоритет SmartIntent: создание/перенос/перестройка/просмотр календаря
+    if (typeof AIHubSmartIntent !== "undefined") {
+      const si = AIHubSmartIntent.detect(text);
+      if ([
+        "CREATE_EVENT", "MOVE_EVENT", "DELETE_EVENT", "UPDATE_EVENT",
+        "REBUILD_SCHEDULE", "APPLY_PLAN", "CANCEL_PLAN", "VIEW_SCHEDULE",
+        "FREE_TIME", "DUPLICATES", "CLARIFY"
+      ].indexOf(si.intent) >= 0) {
+        return { category: "calendar", confidence: 0.96, smartIntent: si };
+      }
     }
 
     if (/(расписани|календар|перенес|перестро|отмени событи|удали событи|добавь событи|создай событи|что у меня (сегодня|завтра|послезавтра|на неделе)|свободн(ое|ые) (время|окн)|загруженност|следующее мероприяти|домашку с )/.test(s)) {

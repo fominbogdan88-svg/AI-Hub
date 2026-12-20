@@ -152,11 +152,47 @@ const AIHubCalendar = {
     return { selected: selected, report: report };
   },
 
+  displayName(name, isPrimary) {
+    if (isPrimary === true || /@/.test(String(name || ""))) return "Личный";
+    return String(name || "Личный");
+  },
+
+  writableCalendarsMetadata() {
+    const selected = this.selectedCalendars();
+    let available = [];
+    try {
+      available = CalendarApp.getAllCalendars();
+    } catch (ignored) {
+      available = [];
+    }
+    return selected.map(item => {
+      const cal = available.find(c => c.getId() === item.id) || null;
+      const isPrimary = Boolean(
+        item.primary === true ||
+        (cal && typeof cal.isMyPrimaryCalendar === "function" && cal.isMyPrimaryCalendar()) ||
+        /@/.test(String(item.name || ""))
+      );
+      return {
+        id: item.id,
+        name: item.name,
+        displayName: this.displayName(item.name, isPrimary),
+        primary: isPrimary,
+        enabled: true,
+        canWrite: Boolean(cal ? (typeof cal.isOwnedByMe === "function" ? cal.isOwnedByMe() : true) : true)
+      };
+    });
+  },
+
   resolveCalendar(nameOrId) {
     const list = this.selectedCalendars();
     if (!list.length) return null;
-    if (!nameOrId) return list[0];
+    if (!nameOrId) return null; // НИКОГДА не возвращаем list[0] вслепую!
     const norm = AIHubSecurity.normalize(nameOrId);
+    if (norm === "primary" || norm === "личный" || norm === "основной") {
+      const meta = this.writableCalendarsMetadata();
+      const prim = meta.find(c => c.primary);
+      return prim ? { id: prim.id, name: prim.displayName } : null;
+    }
     const byId = list.find(c => c.id === nameOrId);
     if (byId) return byId;
     const exact = list.find(c => AIHubSecurity.normalize(c.name) === norm);
@@ -301,19 +337,77 @@ const AIHubCalendar = {
     if (!data.events.length) {
       return out + "🎉 Мероприятий нет.\n\n⚡ Использовано 0 токенов.";
     }
-    data.events.forEach((item, idx) => {
+    const items = (typeof AIHubCalendarCleanup !== "undefined")
+      ? AIHubCalendarCleanup.groupForDisplay(data.events.map(e => Object.assign({}, e, { protected: this.isProtectedTitle(e.title) })))
+      : data.events;
+    let dupTotal = 0;
+    items.forEach((item, idx) => {
       const timeStr = item.allDay ? "Весь день" : (this.fmt(item.start) + "–" + this.fmt(item.end));
       const lockMark = this.isProtectedTitle(item.title) ? " 🛡" : "";
-      const repMark = item.recurring ? " 🔁" : "";
+      const repMark = (item.recurring || item.duplicateCount > 0) ? " 🔁" : "";
+      const calLabel = item.duplicateCount > 0
+        ? item.sources.map(s => this.displayName(s.calendarName)).filter((v, i, a) => a.indexOf(v) === i).join(" + ")
+        : this.displayName(item.calendarName);
+      dupTotal += Number(item.duplicateCount || 0);
       out += (idx + 1) + ". " + this.icon(item.calendarName) + " " +
         item.title + lockMark + repMark + "\n";
-      out += "   🕐 " + timeStr + " · 📂 " + item.calendarName + "\n";
+      out += "   🕐 " + timeStr + " · 📂 " + calLabel + "\n";
       if (item.location) {
         out += "   📍 " + item.location + "\n";
       }
     });
+    if (dupTotal > 0) {
+      out += "\nℹ️ Визуально объединено дубликатов: " + dupTotal + " (оригиналы не удалялись; подробности: /duplicates).";
+    }
     out += "\n⚡ Использовано 0 токенов.";
     return out;
+  },
+
+  formatDuplicates(now) {
+    if (!this.selectedCalendars().length) {
+      return "🔁 Поиск дубликатов\n\nКалендари ещё не подключены.";
+    }
+    const cur = now || new Date();
+    const end = new Date(cur.getTime() + 7 * 86400000);
+    const all = this.eventsBetween(cur, end).map(e => Object.assign({}, e, { protected: this.isProtectedTitle(e.title) }));
+    const grouped = AIHubCalendarCleanup.groupForDisplay(all).filter(g => g.duplicateCount > 0);
+    let out = "🔁 Дублирующиеся события (7 дней)\n\n";
+    if (!grouped.length) {
+      return out + "✅ Строгих дубликатов не найдено.\n\n⚡ Использовано 0 токенов.";
+    }
+    grouped.slice(0, 12).forEach((g, idx) => {
+      const timeStr = g.allDay ? "Весь день" : (this.fmt(g.start, "dd.MM HH:mm") + "–" + this.fmt(g.end));
+      const srcList = g.sources.map(s => this.displayName(s.calendarName)).join(", ");
+      out += (idx + 1) + ". " + g.title + " (" + timeStr + ")\n   Источники: " + srcList + "\n";
+    });
+    out += "\n⚠️ Оригинальные события в Google Calendar НЕ удаляются автоматически.\n⚡ Использовано 0 токенов.";
+    return out;
+  },
+
+  formatAudit(now) {
+    if (!this.selectedCalendars().length) {
+      return "🧭 Аудит календаря\n\nКалендари ещё не подключены.";
+    }
+    const cur = now || new Date();
+    const end = new Date(cur.getTime() + 7 * 86400000);
+    const all = this.eventsBetween(cur, end).map(e => Object.assign({}, e, { protected: this.isProtectedTitle(e.title) }));
+    const grouped = AIHubCalendarCleanup.groupForDisplay(all);
+    const dups = grouped.filter(g => g.duplicateCount > 0).length;
+    const conflicts = AIHubCalendarCleanup.findConflicts(all);
+    const protectedCount = grouped.filter(g => g.protected).length;
+    return [
+      "🧭 Аудит календаря (ближайшие 7 дней)",
+      "",
+      "• Всего записей (с дублями): " + all.length,
+      "• Уникальных событий: " + grouped.length,
+      "• Групп дубликатов: " + dups,
+      "• Пересечений (конфликтов): " + conflicts.length,
+      "• Защищённых событий (🛡): " + protectedCount,
+      "• Режим записи: " + (AIHubConfig.calendarWriteEnabled() ? "включён (с подтверждением)" : "только чтение"),
+      "",
+      "Подробности: /duplicates · /conflicts",
+      "⚡ Использовано 0 токенов."
+    ].join("\n");
   },
 
   formatWeekSchedule(now) {
@@ -413,6 +507,73 @@ const AIHubCalendar = {
       out += this.fmt(d.range.start, "dd.MM") + "  " + bar + "  " + hours.toFixed(1) + " ч (" + d.events.length + ")\n";
     }
     out += "\nИтого за неделю: " + totalHours.toFixed(1) + " ч.";
+    return out;
+  },
+
+  /**
+   * Поиск домашних заданий, тестов и контрольных на ближайшие 7 дней (0 токенов).
+   */
+  formatHomework(now) {
+    if (!this.selectedCalendars().length) {
+      return "📚 Домашние задания и проверки\n\n⚠️ Календари ещё не подключены. Выберите календари в панели управления.";
+    }
+    const kw = /(домашк|дз\b|hw\b|тест|контрольн|зачет|зачёт|проверочн|сочинен|эссе|вариант)/i;
+    const cur = now || new Date();
+    const end = new Date(cur.getTime() + 7 * 86400000);
+    const items = this.eventsBetween(cur, end).filter(e => kw.test(String(e.title || "")));
+    let out = "📚 Домашние задания и проверки (7 дней)\n\n";
+    if (!items.length) {
+      return out + "На ближайшие 7 дней помеченных заданий не найдено.\n\n⚡ Использовано 0 токенов.";
+    }
+    items.forEach((item, idx) => {
+      const timeStr = item.allDay ? "Весь день" : (this.fmt(item.start) + "–" + this.fmt(item.end));
+      out += (idx + 1) + ". " + this.icon(item.calendarName) + " " + item.title + "\n" +
+        "   📅 " + this.fmt(item.start, "dd.MM") + " · 🕐 " + timeStr + " · 📂 " + item.calendarName + "\n";
+    });
+    out += "\n⚡ Использовано 0 токенов.";
+    return out;
+  },
+
+  /**
+   * Поиск пересечений (конфликтов) событий по всем выбранным календарям на 7 дней (0 токенов).
+   */
+  formatConflicts(now) {
+    if (!this.selectedCalendars().length) {
+      return "⚠️ Проверка пересечений\n\nКалендари ещё не подключены. Выберите календари в панели управления.";
+    }
+    const conflicts = [];
+    for (let i = 0; i < 7; i++) {
+      const d = this.eventsForDay(i, now);
+      const timed = d.events
+        .filter(e => !e.allDay && e.end.getTime() > e.start.getTime())
+        .sort((a, b) => a.start.getTime() - b.start.getTime());
+      for (let a = 0; a < timed.length; a++) {
+        for (let b = a + 1; b < timed.length; b++) {
+          if (timed[b].start.getTime() < timed[a].end.getTime()) {
+            conflicts.push({
+              date: this.fmt(d.range.start, "dd.MM.yyyy"),
+              first: timed[a],
+              second: timed[b]
+            });
+          } else {
+            break;
+          }
+        }
+      }
+    }
+    let out = "⚠️ Проверка пересечений (7 дней)\n\n";
+    if (!conflicts.length) {
+      return out + "✅ Пересечений между выбранными календарями не найдено.\n\n⚡ Использовано 0 токенов.";
+    }
+    conflicts.slice(0, 12).forEach((c, idx) => {
+      out += (idx + 1) + ". " + c.date + "\n" +
+        "   • " + this.fmt(c.first.start) + "–" + this.fmt(c.first.end) + " " + c.first.title + " (" + c.first.calendarName + ")\n" +
+        "   • " + this.fmt(c.second.start) + "–" + this.fmt(c.second.end) + " " + c.second.title + " (" + c.second.calendarName + ")\n";
+    });
+    if (conflicts.length > 12) {
+      out += "\n… и ещё " + (conflicts.length - 12) + " пересечений.";
+    }
+    out += "\n\n⚡ Использовано 0 токенов.";
     return out;
   }
 };

@@ -635,3 +635,99 @@ function dash_initFinanceLedger() {
     return { ok: false, error: AIHubSecurity.sanitizeError(e) };
   }
 }
+
+function dash_syncArenaWallet(wallet, amount, currency, confirmed) {
+  if (confirmed !== true) {
+    return { ok: false, error: "Подтвердите ручную синхронизацию кошелька." };
+  }
+  try {
+    var res = HubFinanceLedger.setWalletBalance(wallet, amount, currency);
+    AIHubStorage.logAction("finance_wallet", "Кошелёк Arena (" + wallet + ") синхронизирован.", "ok");
+    return { ok: true, result: res, wallets: HubFinanceLedger.walletsSummary() };
+  } catch (e) {
+    return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+  }
+}
+
+// ── Telegram Mini App (v2.0, только HTTPS и подтверждённый URL) ──
+
+function dash_getMiniAppState() {
+  return {
+    miniApp: AIHubMiniApp.statusInfo(),
+    wallets: HubFinanceLedger.walletsSummary()
+  };
+}
+
+function dash_saveMiniAppSettings(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "Некорректные данные." };
+  }
+  var url = String(payload.url || "").trim();
+  if (url && !AIHubMiniApp.isValidHttpsUrl(url)) {
+    return { ok: false, error: "Разрешён только валидный публичный HTTPS-адрес (HTTP и localhost запрещены)." };
+  }
+  if (payload.mode === "keyboard" || payload.mode === "backend") {
+    AIHubConfig.set("MINI_APP_MODE", payload.mode);
+  }
+  if (url) {
+    AIHubConfig.set("MINI_APP_URL", url);
+    if (payload.approveUrl === true) {
+      AIHubConfig.set("MINI_APP_APPROVED_URL", url);
+    }
+  }
+  if (typeof payload.enabled === "boolean") {
+    if (payload.enabled) {
+      var info = AIHubMiniApp.statusInfo();
+      if (!info.urlValidHttps || !info.urlApproved) {
+        return { ok: false, error: "Чтобы включить Mini App, сначала укажите и подтвердите точный HTTPS URL." };
+      }
+    }
+    AIHubConfig.set("MINI_APP_ENABLED", payload.enabled ? "true" : "false");
+  }
+  AIHubStorage.logAction("miniapp_settings", "Настройки Mini App обновлены.", "ok");
+  return { ok: true, miniApp: AIHubMiniApp.statusInfo() };
+}
+
+function dash_checkMiniAppUrl(urlOverride) {
+  var target = String(urlOverride || AIHubConfig.get("MINI_APP_URL", "")).trim();
+  if (!AIHubMiniApp.isValidHttpsUrl(target)) {
+    return { ok: false, error: "Неверный HTTPS-адрес приложения." };
+  }
+  try {
+    var resp = UrlFetchApp.fetch(target, {
+      method: "get",
+      muteHttpExceptions: true,
+      validateHttpsCertificates: true,
+      followRedirects: true
+    });
+    var code = resp.getResponseCode();
+    return { ok: code >= 200 && code < 400, status: code, url: target };
+  } catch (e) {
+    return { ok: false, error: "Не удалось открыть HTTPS-адрес приложения." };
+  }
+}
+
+function dash_sendMiniAppKeyboard() {
+  try {
+    if (!AIHubConfig.hasSecret("OWNER_ID")) {
+      return { ok: false, error: "Сначала привяжите владельца Telegram." };
+    }
+    AIHubTelegram.send("🚀 Клавиатура запуска AI Hub Mini App обновлена.", AIHubMiniApp.keyboard());
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: AIHubSecurity.sanitizeError(e) };
+  }
+}
+
+function dash_disableMiniApp() {
+  AIHubConfig.set("MINI_APP_ENABLED", "false");
+  if (AIHubConfig.hasSecret("OWNER_ID")) {
+    try {
+      AIHubTelegram.send("⌨️ Mini App отключено. Возвращена обычная клавиатура AI Hub.", AIHubKeyboard.main());
+    } catch (ignored) {
+      // не критично
+    }
+  }
+  AIHubStorage.logAction("miniapp_disable", "Mini App отключено, обычная клавиатура восстановлена.", "ok");
+  return { ok: true, miniApp: AIHubMiniApp.statusInfo() };
+}
